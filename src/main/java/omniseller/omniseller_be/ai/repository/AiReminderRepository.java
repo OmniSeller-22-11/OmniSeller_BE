@@ -1,0 +1,13 @@
+package omniseller.omniseller_be.ai.repository;
+
+import omniseller.omniseller_be.ai.entity.AiReminder;
+import omniseller.omniseller_be.ai.enums.ReminderStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface AiReminderRepository extends JpaRepository<AiReminder, UUID> {
+
+    List<AiReminder> findByWorkspaceIdAndStatusOrderByCreatedAtDesc(UUID workspaceId, ReminderStatus status);
+}

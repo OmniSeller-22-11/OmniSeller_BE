@@ -1,0 +1,16 @@
+package omniseller.omniseller_be.product.repository;
+
+import omniseller.omniseller_be.product.entity.Product;
+import omniseller.omniseller_be.product.enums.ProductStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.UUID;
+
+public interface ProductRepository extends JpaRepository<Product, UUID> {
+
+    Page<Product> findByWorkspaceIdAndStatus(UUID workspaceId, ProductStatus status, Pageable pageable);
+
+    Page<Product> findByWorkspaceIdAndSkuContainingIgnoreCase(UUID workspaceId, String sku, Pageable pageable);
+}

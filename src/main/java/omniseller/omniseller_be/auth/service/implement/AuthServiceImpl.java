@@ -1,0 +1,227 @@
+package omniseller.omniseller_be.auth.service.implement;
+
+import omniseller.omniseller_be.auth.dto.request.LoginRequest;
+import omniseller.omniseller_be.auth.dto.request.RefreshRequest;
+import omniseller.omniseller_be.auth.dto.request.RegisterRequest;
+import omniseller.omniseller_be.auth.dto.response.AuthResponse;
+import omniseller.omniseller_be.auth.dto.response.UserInfo;
+import omniseller.omniseller_be.auth.dto.response.WorkspaceInfo;
+import omniseller.omniseller_be.auth.entity.RefreshToken;
+import omniseller.omniseller_be.auth.entity.UserAccount;
+import omniseller.omniseller_be.auth.repository.RefreshTokenRepository;
+import omniseller.omniseller_be.auth.repository.UserAccountRepository;
+import omniseller.omniseller_be.auth.service.AuthService;
+import omniseller.omniseller_be.billing.entity.Plan;
+import omniseller.omniseller_be.billing.entity.Subscription;
+import omniseller.omniseller_be.billing.enums.BillingCycle;
+import omniseller.omniseller_be.billing.enums.SubscriptionStatus;
+import omniseller.omniseller_be.billing.repository.PlanRepository;
+import omniseller.omniseller_be.billing.repository.SubscriptionRepository;
+import omniseller.omniseller_be.common.exception.BadRequestException;
+import omniseller.omniseller_be.common.security.AuthResult;
+import omniseller.omniseller_be.common.security.CredentialsAuthProvider;
+import omniseller.omniseller_be.common.security.JwtUtil;
+import omniseller.omniseller_be.workspace.entity.Membership;
+import omniseller.omniseller_be.workspace.entity.Permission;
+import omniseller.omniseller_be.workspace.entity.Workspace;
+import omniseller.omniseller_be.workspace.enums.MemberRole;
+import omniseller.omniseller_be.workspace.enums.MemberStatus;
+import omniseller.omniseller_be.workspace.enums.PermissionModule;
+import omniseller.omniseller_be.workspace.repository.MembershipRepository;
+import omniseller.omniseller_be.workspace.repository.PermissionRepository;
+import omniseller.omniseller_be.workspace.repository.WorkspaceRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.UUID;
+
+@Service
+public class AuthServiceImpl implements AuthService {
+
+    private final UserAccountRepository userAccountRepository;
+    private final WorkspaceRepository workspaceRepository;
+    private final MembershipRepository membershipRepository;
+    private final PermissionRepository permissionRepository;
+    private final PlanRepository planRepository;
+    private final SubscriptionRepository subscriptionRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
+    private final CredentialsAuthProvider credentialsAuthProvider;
+
+    public AuthServiceImpl(UserAccountRepository userAccountRepository,
+                           WorkspaceRepository workspaceRepository,
+                           MembershipRepository membershipRepository,
+                           PermissionRepository permissionRepository,
+                           PlanRepository planRepository,
+                           SubscriptionRepository subscriptionRepository,
+                           RefreshTokenRepository refreshTokenRepository,
+                           PasswordEncoder passwordEncoder,
+                           JwtUtil jwtUtil,
+                           CredentialsAuthProvider credentialsAuthProvider) {
+        this.userAccountRepository = userAccountRepository;
+        this.workspaceRepository = workspaceRepository;
+        this.membershipRepository = membershipRepository;
+        this.permissionRepository = permissionRepository;
+        this.planRepository = planRepository;
+        this.subscriptionRepository = subscriptionRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtUtil = jwtUtil;
+        this.credentialsAuthProvider = credentialsAuthProvider;
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse register(RegisterRequest request) {
+        if (userAccountRepository.findByEmail(request.email()).isPresent()) {
+            throw new BadRequestException("Email đã được sử dụng");
+        }
+
+        String initials = request.name().trim().substring(0, Math.min(2, request.name().trim().length())).toUpperCase();
+
+        UserAccount user = new UserAccount();
+        user.setEmail(request.email());
+        user.setName(request.name());
+        user.setAvatarInitials(initials);
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setLastActiveAt(Instant.now());
+        user = userAccountRepository.save(user);
+
+        Workspace workspace = new Workspace();
+        workspace.setName(request.workspaceName());
+        workspace.setCreatedAt(Instant.now());
+        workspace = workspaceRepository.save(workspace);
+
+        Membership membership = new Membership();
+        membership.setWorkspace(workspace);
+        membership.setUser(user);
+        membership.setRole(MemberRole.OWNER);
+        membership.setStatus(MemberStatus.ACTIVE);
+        membership.setCreatedAt(Instant.now());
+        membership = membershipRepository.save(membership);
+
+        for (PermissionModule module : PermissionModule.values()) {
+            Permission permission = new Permission();
+            permission.setMembership(membership);
+            permission.setModule(module);
+            permission.setCanView(true);
+            permission.setCanEdit(true);
+            permissionRepository.save(permission);
+        }
+
+        Plan standardPlan = planRepository.findByCode("standard")
+            .orElseThrow(() -> new BadRequestException("Default plan not found"));
+
+        LocalDate now = LocalDate.now();
+        Subscription subscription = new Subscription();
+        subscription.setWorkspace(workspace);
+        subscription.setPlan(standardPlan);
+        subscription.setBillingCycle(BillingCycle.MONTHLY);
+        subscription.setCurrentPeriodStart(now);
+        subscription.setCurrentPeriodEnd(now.plusDays(30));
+        subscription.setStatus(SubscriptionStatus.ACTIVE);
+        subscription.setAiUsedCount(0);
+        subscription.setAiQuotaResetDate(now.plusDays(30));
+        subscriptionRepository.save(subscription);
+
+        return buildAuthResponse(user, workspace, membership.getRole().name().toLowerCase(), standardPlan);
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse login(LoginRequest request) {
+        AuthResult result = credentialsAuthProvider.authenticate(
+            Map.of("email", request.email(), "password", request.password())
+        );
+
+        Membership membership = membershipRepository.findFirstByUserId(result.userId())
+            .orElseThrow(() -> new BadRequestException("No workspace found for this user"));
+
+        Workspace workspace = membership.getWorkspace();
+        UserAccount user = membership.getUser();
+        user.setLastActiveAt(Instant.now());
+        userAccountRepository.save(user);
+
+        Subscription subscription = subscriptionRepository.findByWorkspaceId(workspace.getId())
+            .orElse(null);
+        Plan plan = subscription != null ? subscription.getPlan() : null;
+
+        return buildAuthResponse(user, workspace, membership.getRole().name().toLowerCase(), plan);
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse refresh(RefreshRequest request) {
+        String tokenHash = hashToken(request.refreshToken());
+
+        RefreshToken existing = refreshTokenRepository.findByTokenHash(tokenHash)
+            .orElseThrow(() -> new BadRequestException("Invalid refresh token"));
+
+        if (existing.getExpiresAt().isBefore(Instant.now())) {
+            refreshTokenRepository.delete(existing);
+            throw new BadRequestException("Refresh token expired");
+        }
+
+        UserAccount user = existing.getUser();
+        Workspace workspace = existing.getWorkspace();
+
+        refreshTokenRepository.delete(existing);
+
+        Membership membership = membershipRepository.findByWorkspaceIdAndUserId(workspace.getId(), user.getId())
+            .orElseThrow(() -> new BadRequestException("Membership not found"));
+
+        Subscription subscription = subscriptionRepository.findByWorkspaceId(workspace.getId())
+            .orElse(null);
+        Plan plan = subscription != null ? subscription.getPlan() : null;
+
+        return buildAuthResponse(user, workspace, membership.getRole().name().toLowerCase(), plan);
+    }
+
+    @Override
+    @Transactional
+    public void logout(UUID userId, UUID workspaceId) {
+        refreshTokenRepository.deleteByUser_IdAndWorkspace_Id(userId, workspaceId);
+    }
+
+    private AuthResponse buildAuthResponse(UserAccount user, Workspace workspace, String role, Plan plan) {
+        String accessToken = jwtUtil.generateAccessToken(user.getId(), workspace.getId(), role);
+        String rawRefreshToken = jwtUtil.generateRefreshToken();
+        String refreshHash = hashToken(rawRefreshToken);
+
+        RefreshToken rt = new RefreshToken();
+        rt.setUser(user);
+        rt.setWorkspace(workspace);
+        rt.setTokenHash(refreshHash);
+        rt.setExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
+        rt.setCreatedAt(Instant.now());
+        refreshTokenRepository.save(rt);
+
+        UserInfo userInfo = new UserInfo(user.getId(), user.getEmail(), user.getName(), user.getAvatarInitials());
+
+        String planCode = plan != null ? plan.getCode() : null;
+        String planName = plan != null ? plan.getName() : null;
+        WorkspaceInfo workspaceInfo = new WorkspaceInfo(workspace.getId(), workspace.getName(), planCode, planName);
+
+        return new AuthResponse(accessToken, rawRefreshToken, userInfo, workspaceInfo);
+    }
+
+    private String hashToken(String token) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256")
+                .digest(token.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException("SHA-256 not available", e);
+        }
+    }
+}
