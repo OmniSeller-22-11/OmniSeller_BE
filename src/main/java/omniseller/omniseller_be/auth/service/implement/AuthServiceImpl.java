@@ -1,9 +1,9 @@
 package omniseller.omniseller_be.auth.service.implement;
 
 import omniseller.omniseller_be.auth.dto.request.LoginRequest;
-import omniseller.omniseller_be.auth.dto.request.RefreshRequest;
 import omniseller.omniseller_be.auth.dto.request.RegisterRequest;
 import omniseller.omniseller_be.auth.dto.response.AuthResponse;
+import omniseller.omniseller_be.auth.dto.response.AuthWithRefresh;
 import omniseller.omniseller_be.auth.dto.response.UserInfo;
 import omniseller.omniseller_be.auth.dto.response.WorkspaceInfo;
 import omniseller.omniseller_be.auth.entity.RefreshToken;
@@ -82,9 +82,9 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public AuthWithRefresh register(RegisterRequest request) {
         if (userAccountRepository.findByEmail(request.email()).isPresent()) {
-            throw new BadRequestException("Email đã được sử dụng");
+            throw new BadRequestException("Email da duoc su dung");
         }
 
         String initials = request.name().trim().substring(0, Math.min(2, request.name().trim().length())).toUpperCase();
@@ -134,12 +134,12 @@ public class AuthServiceImpl implements AuthService {
         subscription.setAiQuotaResetDate(now.plusDays(30));
         subscriptionRepository.save(subscription);
 
-        return buildAuthResponse(user, workspace, membership.getRole().name().toLowerCase(), standardPlan);
+        return buildAuthWithRefresh(user, workspace, membership.getRole().name().toLowerCase(), standardPlan);
     }
 
     @Override
     @Transactional
-    public AuthResponse login(LoginRequest request) {
+    public AuthWithRefresh login(LoginRequest request) {
         AuthResult result = credentialsAuthProvider.authenticate(
             Map.of("email", request.email(), "password", request.password())
         );
@@ -156,13 +156,13 @@ public class AuthServiceImpl implements AuthService {
             .orElse(null);
         Plan plan = subscription != null ? subscription.getPlan() : null;
 
-        return buildAuthResponse(user, workspace, membership.getRole().name().toLowerCase(), plan);
+        return buildAuthWithRefresh(user, workspace, membership.getRole().name().toLowerCase(), plan);
     }
 
     @Override
     @Transactional
-    public AuthResponse refresh(RefreshRequest request) {
-        String tokenHash = hashToken(request.refreshToken());
+    public AuthWithRefresh refresh(String rawRefreshToken) {
+        String tokenHash = hashToken(rawRefreshToken);
 
         RefreshToken existing = refreshTokenRepository.findByTokenHash(tokenHash)
             .orElseThrow(() -> new BadRequestException("Invalid refresh token"));
@@ -184,7 +184,7 @@ public class AuthServiceImpl implements AuthService {
             .orElse(null);
         Plan plan = subscription != null ? subscription.getPlan() : null;
 
-        return buildAuthResponse(user, workspace, membership.getRole().name().toLowerCase(), plan);
+        return buildAuthWithRefresh(user, workspace, membership.getRole().name().toLowerCase(), plan);
     }
 
     @Override
@@ -193,7 +193,7 @@ public class AuthServiceImpl implements AuthService {
         refreshTokenRepository.deleteByUser_IdAndWorkspace_Id(userId, workspaceId);
     }
 
-    private AuthResponse buildAuthResponse(UserAccount user, Workspace workspace, String role, Plan plan) {
+    private AuthWithRefresh buildAuthWithRefresh(UserAccount user, Workspace workspace, String role, Plan plan) {
         String accessToken = jwtUtil.generateAccessToken(user.getId(), workspace.getId(), role);
         String rawRefreshToken = jwtUtil.generateRefreshToken();
         String refreshHash = hashToken(rawRefreshToken);
@@ -212,7 +212,8 @@ public class AuthServiceImpl implements AuthService {
         String planName = plan != null ? plan.getName() : null;
         WorkspaceInfo workspaceInfo = new WorkspaceInfo(workspace.getId(), workspace.getName(), planCode, planName);
 
-        return new AuthResponse(accessToken, rawRefreshToken, userInfo, workspaceInfo);
+        AuthResponse response = new AuthResponse(accessToken, userInfo, workspaceInfo);
+        return new AuthWithRefresh(response, rawRefreshToken);
     }
 
     private String hashToken(String token) {

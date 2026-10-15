@@ -1,21 +1,29 @@
 package omniseller.omniseller_be.auth.controller;
 
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import omniseller.omniseller_be.auth.dto.request.LoginRequest;
-import omniseller.omniseller_be.auth.dto.request.RefreshRequest;
 import omniseller.omniseller_be.auth.dto.request.RegisterRequest;
 import omniseller.omniseller_be.auth.dto.response.AuthResponse;
+import omniseller.omniseller_be.auth.dto.response.AuthWithRefresh;
 import omniseller.omniseller_be.auth.service.AuthService;
 import omniseller.omniseller_be.common.dto.ApiResponse;
 import omniseller.omniseller_be.common.security.CurrentUser;
 import omniseller.omniseller_be.common.security.JwtClaims;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
+
+    private static final String REFRESH_COOKIE = "omni_refresh";
+    private static final int REFRESH_MAX_AGE = 2592000;
 
     private final AuthService authService;
 
@@ -24,24 +32,76 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
-        AuthResponse response = authService.register(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(response));
+    public ResponseEntity<ApiResponse<AuthResponse>> register(
+            @Valid @RequestBody RegisterRequest request,
+            HttpServletResponse servletResponse) {
+        AuthWithRefresh result = authService.register(request);
+        addRefreshCookie(servletResponse, result.rawRefreshToken());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.created(result.response()));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(authService.login(request)));
+    public ResponseEntity<ApiResponse<AuthResponse>> login(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletResponse servletResponse) {
+        AuthWithRefresh result = authService.login(request);
+        addRefreshCookie(servletResponse, result.rawRefreshToken());
+        return ResponseEntity.ok(ApiResponse.ok(result.response()));
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<ApiResponse<AuthResponse>> refresh(@Valid @RequestBody RefreshRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(authService.refresh(request)));
+    public ResponseEntity<ApiResponse<AuthResponse>> refresh(
+            HttpServletRequest servletRequest,
+            HttpServletResponse servletResponse) {
+        String refreshToken = extractRefreshCookie(servletRequest);
+        if (refreshToken == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ApiResponse.error(401, "Unauthorized", "Missing refresh token", "/api/auth/refresh"));
+        }
+        AuthWithRefresh result = authService.refresh(refreshToken);
+        addRefreshCookie(servletResponse, result.rawRefreshToken());
+        return ResponseEntity.ok(ApiResponse.ok(result.response()));
     }
 
     @DeleteMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logout(@CurrentUser JwtClaims claims) {
+    public ResponseEntity<ApiResponse<Void>> logout(
+            @CurrentUser JwtClaims claims,
+            HttpServletResponse servletResponse) {
         authService.logout(claims.userId(), claims.workspaceId());
+        clearRefreshCookie(servletResponse);
         return ResponseEntity.ok(ApiResponse.ok(null));
+    }
+
+    private void addRefreshCookie(HttpServletResponse response, String token) {
+        ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE, token)
+            .httpOnly(true)
+            .secure(false)
+            .sameSite("Strict")
+            .path("/api/auth")
+            .maxAge(REFRESH_MAX_AGE)
+            .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+    private void clearRefreshCookie(HttpServletResponse response) {
+        ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE, "")
+            .httpOnly(true)
+            .secure(false)
+            .sameSite("Strict")
+            .path("/api/auth")
+            .maxAge(0)
+            .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+    private String extractRefreshCookie(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) return null;
+        for (Cookie cookie : cookies) {
+            if (REFRESH_COOKIE.equals(cookie.getName())) {
+                return cookie.getValue();
+            }
+        }
+        return null;
     }
 }

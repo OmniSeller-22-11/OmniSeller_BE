@@ -1,0 +1,41 @@
+package omniseller.omniseller_be.content.controller;
+
+import jakarta.validation.Valid;
+import omniseller.omniseller_be.common.dto.ApiResponse;
+import omniseller.omniseller_be.content.dto.request.ContentCheckRequest;
+import omniseller.omniseller_be.content.dto.response.ContentCheckResponse;
+import omniseller.omniseller_be.content.service.ContentCheckService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/workspaces/{workspaceId}/content-checks")
+public class ContentCheckController {
+
+    private final ContentCheckService contentCheckService;
+
+    public ContentCheckController(ContentCheckService contentCheckService) {
+        this.contentCheckService = contentCheckService;
+    }
+
+    @GetMapping
+    public ApiResponse<List<ContentCheckResponse>> getByWorkspace(@PathVariable UUID workspaceId) {
+        return ApiResponse.ok(contentCheckService.getByWorkspace(workspaceId));
+    }
+
+    @GetMapping("/listing/{productListingId}")
+    public ApiResponse<List<ContentCheckResponse>> getByProductListing(
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID productListingId) {
+        return ApiResponse.ok(contentCheckService.getByProductListing(productListingId));
+    }
+
+    @PostMapping
+    public ApiResponse<ContentCheckResponse> triggerCheck(
+            @PathVariable UUID workspaceId,
+            @Valid @RequestBody ContentCheckRequest request) {
+        return ApiResponse.ok(contentCheckService.triggerCheck(workspaceId, request.productListingId()));
+    }
+}

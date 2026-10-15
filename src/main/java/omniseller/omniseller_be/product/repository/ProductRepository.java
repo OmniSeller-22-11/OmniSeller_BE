@@ -10,7 +10,11 @@ import java.util.UUID;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
 
+    Page<Product> findByWorkspaceId(UUID workspaceId, Pageable pageable);
+
     Page<Product> findByWorkspaceIdAndStatus(UUID workspaceId, ProductStatus status, Pageable pageable);
+
+    Page<Product> findByWorkspaceIdAndNameContainingIgnoreCase(UUID workspaceId, String name, Pageable pageable);
 
     Page<Product> findByWorkspaceIdAndSkuContainingIgnoreCase(UUID workspaceId, String sku, Pageable pageable);
 }

@@ -1,0 +1,39 @@
+package omniseller.omniseller_be.ads.controller;
+
+import jakarta.validation.Valid;
+import omniseller.omniseller_be.ads.dto.request.AdCampaignRequest;
+import omniseller.omniseller_be.ads.dto.response.AdCampaignResponse;
+import omniseller.omniseller_be.ads.service.AdCampaignService;
+import omniseller.omniseller_be.common.dto.ApiResponse;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/workspaces/{workspaceId}/ad-campaigns")
+public class AdCampaignController {
+
+    private final AdCampaignService adCampaignService;
+
+    public AdCampaignController(AdCampaignService adCampaignService) {
+        this.adCampaignService = adCampaignService;
+    }
+
+    @GetMapping
+    public ApiResponse<List<AdCampaignResponse>> getByWorkspace(@PathVariable UUID workspaceId) {
+        return ApiResponse.ok(adCampaignService.getByWorkspace(workspaceId));
+    }
+
+    @GetMapping("/{campaignId}")
+    public ApiResponse<AdCampaignResponse> getById(@PathVariable UUID workspaceId,
+                                                    @PathVariable UUID campaignId) {
+        return ApiResponse.ok(adCampaignService.getById(workspaceId, campaignId));
+    }
+
+    @PostMapping
+    public ApiResponse<AdCampaignResponse> create(@PathVariable UUID workspaceId,
+                                                    @Valid @RequestBody AdCampaignRequest request) {
+        return ApiResponse.ok(adCampaignService.create(workspaceId, request));
+    }
+}
