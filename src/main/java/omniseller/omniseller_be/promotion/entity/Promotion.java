@@ -33,11 +33,9 @@ public class Promotion {
     @JoinColumn(name = "workspace_id", nullable = false)
     private Workspace workspace;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "promo_type", length = 12, nullable = false)
     private PromoType promoType;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "discount_mode", length = 10, nullable = false)
     private DiscountMode discountMode;
 
@@ -60,7 +58,6 @@ public class Promotion {
     @Column(name = "applied_shop_ids", columnDefinition = "jsonb", nullable = false)
     private List<String> appliedShopIds;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 10, nullable = false)
     private PromotionStatus status;
 

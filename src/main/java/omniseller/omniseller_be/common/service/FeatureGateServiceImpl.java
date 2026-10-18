@@ -21,6 +21,7 @@ public class FeatureGateServiceImpl implements FeatureGateService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public void requireFeature(UUID workspaceId, String featureCode) {
         if (!hasFeature(workspaceId, featureCode)) {
             throw new FeatureNotAvailableException("Feature '" + featureCode + "' is not available in your plan");
@@ -28,6 +29,7 @@ public class FeatureGateServiceImpl implements FeatureGateService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public boolean hasFeature(UUID workspaceId, String featureCode) {
         Subscription subscription = getSubscription(workspaceId);
         Plan plan = subscription.getPlan();
@@ -35,6 +37,7 @@ public class FeatureGateServiceImpl implements FeatureGateService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public int getRemainingAiQuota(UUID workspaceId) {
         Subscription subscription = getSubscription(workspaceId);
         Plan plan = subscription.getPlan();

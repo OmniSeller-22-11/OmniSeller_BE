@@ -16,6 +16,8 @@ public interface AiInteractionRepository extends JpaRepository<AiInteraction, UU
 
     Page<AiInteraction> findByMembershipIdOrderByCreatedAtDesc(UUID membershipId, Pageable pageable);
 
+    boolean existsByIdAndMembershipId(UUID id, UUID membershipId);
+
     @Query("SELECT a FROM AiInteraction a WHERE a.membership.id = :mid " +
            "AND (LOWER(a.userQuestion) LIKE LOWER(CONCAT('%', :search, '%')) " +
            "OR LOWER(a.contextLabel) LIKE LOWER(CONCAT('%', :search, '%'))) " +

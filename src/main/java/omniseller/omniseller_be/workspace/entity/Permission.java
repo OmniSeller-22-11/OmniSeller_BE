@@ -27,7 +27,6 @@ public class Permission {
     @JoinColumn(name = "membership_id", nullable = false)
     private Membership membership;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 15)
     private PermissionModule module;
 

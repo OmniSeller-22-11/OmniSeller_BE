@@ -16,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -26,9 +27,12 @@ public class AuthController {
     private static final int REFRESH_MAX_AGE = 2592000;
 
     private final AuthService authService;
+    private final boolean refreshCookieSecure;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService,
+                          @Value("${app.auth.cookie.secure:false}") boolean refreshCookieSecure) {
         this.authService = authService;
+        this.refreshCookieSecure = refreshCookieSecure;
     }
 
     @PostMapping("/register")
@@ -75,7 +79,7 @@ public class AuthController {
     private void addRefreshCookie(HttpServletResponse response, String token) {
         ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE, token)
             .httpOnly(true)
-            .secure(false)
+            .secure(refreshCookieSecure)
             .sameSite("Strict")
             .path("/api/auth")
             .maxAge(REFRESH_MAX_AGE)
@@ -86,7 +90,7 @@ public class AuthController {
     private void clearRefreshCookie(HttpServletResponse response) {
         ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE, "")
             .httpOnly(true)
-            .secure(false)
+            .secure(refreshCookieSecure)
             .sameSite("Strict")
             .path("/api/auth")
             .maxAge(0)

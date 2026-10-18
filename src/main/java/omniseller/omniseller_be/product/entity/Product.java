@@ -68,11 +68,9 @@ public class Product {
     @Column(nullable = false)
     private Integer stock;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "stock_status", nullable = false, length = 5)
     private StockStatus stockStatus;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private ProductStatus status;
 

@@ -1,6 +1,7 @@
 package omniseller.omniseller_be.product.service.implement;
 
 import omniseller.omniseller_be.common.exception.NotFoundException;
+import omniseller.omniseller_be.common.service.FeatureGateService;
 import omniseller.omniseller_be.product.dto.request.CostProfileRequest;
 import omniseller.omniseller_be.product.dto.response.CostProfileResponse;
 import omniseller.omniseller_be.product.entity.CostProfile;
@@ -26,18 +27,22 @@ public class CostProfileServiceImpl implements CostProfileService {
     private final CostProfileRepository costProfileRepository;
     private final ProductRepository productRepository;
     private final ShopRepository shopRepository;
+    private final FeatureGateService featureGateService;
 
     public CostProfileServiceImpl(CostProfileRepository costProfileRepository,
                                   ProductRepository productRepository,
-                                  ShopRepository shopRepository) {
+                                  ShopRepository shopRepository,
+                                  FeatureGateService featureGateService) {
         this.costProfileRepository = costProfileRepository;
         this.productRepository = productRepository;
         this.shopRepository = shopRepository;
+        this.featureGateService = featureGateService;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CostProfileResponse> getByWorkspace(UUID workspaceId) {
+        featureGateService.requireFeature(workspaceId, "pricing");
         return costProfileRepository.findByProductWorkspaceId(workspaceId).stream()
             .map(this::toResponse)
             .toList();
@@ -45,21 +50,21 @@ public class CostProfileServiceImpl implements CostProfileService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CostProfileResponse> getByProduct(UUID productId) {
+    public List<CostProfileResponse> getByProduct(UUID workspaceId, UUID productId) {
+        featureGateService.requireFeature(workspaceId, "pricing");
         return costProfileRepository.findByProductId(productId).stream()
+            .filter(profile -> profile.getProduct().getWorkspace().getId().equals(workspaceId))
             .map(this::toResponse)
             .toList();
     }
 
     @Override
     public CostProfileResponse upsert(UUID workspaceId, CostProfileRequest request) {
-        Product product = productRepository.findById(request.productId())
+        featureGateService.requireFeature(workspaceId, "pricing");
+        Product product = productRepository.findByIdAndWorkspaceId(request.productId(), workspaceId)
             .orElseThrow(() -> new NotFoundException("Product not found"));
-        if (!product.getWorkspace().getId().equals(workspaceId)) {
-            throw new NotFoundException("Product not found in this workspace");
-        }
 
-        Shop shop = shopRepository.findById(request.shopId())
+        Shop shop = shopRepository.findByIdAndWorkspaceId(request.shopId(), workspaceId)
             .orElseThrow(() -> new NotFoundException("Shop not found"));
 
         CostProfile cp = costProfileRepository.findByProductIdAndShopId(request.productId(), request.shopId())

@@ -1,5 +1,9 @@
 package omniseller.omniseller_be.ai.dto.response;
 
+import omniseller.omniseller_be.ai.enums.AiVerdict;
+import omniseller.omniseller_be.ai.enums.RiskLevel;
+import omniseller.omniseller_be.ai.enums.UserAction;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -11,11 +15,11 @@ public record AiInteractionResponse(
     String contextLabel,
     String selectedText,
     String userQuestion,
-    String verdict,
-    String riskLevel,
+    AiVerdict verdict,
+    RiskLevel riskLevel,
     String aiReason,
     String aiSuggestion,
-    String userAction,
+    UserAction userAction,
     Instant createdAt
 ) {
 }

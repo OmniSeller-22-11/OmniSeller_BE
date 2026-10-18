@@ -45,7 +45,6 @@ public class ProductListing {
     @Column(name = "channel_stock")
     private Integer channelStock;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "channel_status", length = 10)
     private ChannelItemStatus channelStatus;
 

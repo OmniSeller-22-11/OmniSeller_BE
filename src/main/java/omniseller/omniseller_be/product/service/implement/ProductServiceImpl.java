@@ -1,6 +1,7 @@
 package omniseller.omniseller_be.product.service.implement;
 
 import omniseller.omniseller_be.common.exception.NotFoundException;
+import omniseller.omniseller_be.common.service.FeatureGateService;
 import omniseller.omniseller_be.product.dto.request.ProductRequest;
 import omniseller.omniseller_be.product.dto.response.ProductResponse;
 import omniseller.omniseller_be.product.entity.Product;
@@ -25,16 +26,20 @@ public class ProductServiceImpl implements ProductService {
 
     private final ProductRepository productRepository;
     private final WorkspaceRepository workspaceRepository;
+    private final FeatureGateService featureGateService;
 
     public ProductServiceImpl(ProductRepository productRepository,
-                              WorkspaceRepository workspaceRepository) {
+                              WorkspaceRepository workspaceRepository,
+                              FeatureGateService featureGateService) {
         this.productRepository = productRepository;
         this.workspaceRepository = workspaceRepository;
+        this.featureGateService = featureGateService;
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<ProductResponse> getProducts(UUID workspaceId, String search, Pageable pageable) {
+        featureGateService.requireFeature(workspaceId, "product");
         if (search != null && !search.isBlank()) {
             return productRepository.findByWorkspaceIdAndNameContainingIgnoreCase(workspaceId, search, pageable)
                 .map(this::toResponse);
@@ -46,11 +51,13 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional(readOnly = true)
     public ProductResponse getProduct(UUID workspaceId, UUID productId) {
+        featureGateService.requireFeature(workspaceId, "product");
         return toResponse(findProduct(workspaceId, productId));
     }
 
     @Override
     public ProductResponse createProduct(UUID workspaceId, ProductRequest request) {
+        featureGateService.requireFeature(workspaceId, "product");
         Workspace workspace = workspaceRepository.findById(workspaceId)
             .orElseThrow(() -> new NotFoundException("Workspace not found"));
 
@@ -66,6 +73,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public ProductResponse updateProduct(UUID workspaceId, UUID productId, ProductRequest request) {
+        featureGateService.requireFeature(workspaceId, "product");
         Product product = findProduct(workspaceId, productId);
         applyRequest(product, request);
         product.setUpdatedAt(Instant.now());
@@ -74,6 +82,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public void deleteProduct(UUID workspaceId, UUID productId) {
+        featureGateService.requireFeature(workspaceId, "product");
         Product product = findProduct(workspaceId, productId);
         productRepository.delete(product);
     }

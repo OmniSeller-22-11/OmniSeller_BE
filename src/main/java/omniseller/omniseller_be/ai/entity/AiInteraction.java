@@ -48,11 +48,9 @@ public class AiInteraction {
     @Column(name = "user_question", columnDefinition = "text", nullable = false)
     private String userQuestion;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "verdict", length = 20)
     private AiVerdict verdict;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "risk_level", length = 8)
     private RiskLevel riskLevel;
 
@@ -62,7 +60,6 @@ public class AiInteraction {
     @Column(name = "ai_suggestion", columnDefinition = "text")
     private String aiSuggestion;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "user_action", length = 12)
     private UserAction userAction;
 

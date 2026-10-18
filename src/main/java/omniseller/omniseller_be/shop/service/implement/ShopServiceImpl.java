@@ -3,6 +3,7 @@ package omniseller.omniseller_be.shop.service.implement;
 import omniseller.omniseller_be.billing.entity.Subscription;
 import omniseller.omniseller_be.billing.repository.SubscriptionRepository;
 import omniseller.omniseller_be.common.exception.BadRequestException;
+import omniseller.omniseller_be.common.exception.ForbiddenException;
 import omniseller.omniseller_be.common.exception.NotFoundException;
 import omniseller.omniseller_be.shop.dto.request.ShopRequest;
 import omniseller.omniseller_be.shop.dto.response.ShopResponse;
@@ -59,7 +60,7 @@ public class ShopServiceImpl implements ShopService {
 
         long currentCount = shopRepository.countByWorkspaceId(workspaceId);
         if (currentCount >= sub.getPlan().getMaxShops()) {
-            throw new BadRequestException("Đã đạt giới hạn số gian hàng của gói hiện tại (" + sub.getPlan().getMaxShops() + ")");
+            throw new ForbiddenException("Đã đạt giới hạn số gian hàng của gói hiện tại (" + sub.getPlan().getMaxShops() + ")");
         }
 
         Workspace workspace = workspaceRepository.findById(workspaceId)

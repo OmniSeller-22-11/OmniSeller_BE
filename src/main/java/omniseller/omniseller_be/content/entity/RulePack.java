@@ -24,7 +24,6 @@ public class RulePack {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Short id;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "channel", length = 15, nullable = false)
     private Channel channel;
 

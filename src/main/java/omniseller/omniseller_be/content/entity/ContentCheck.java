@@ -40,7 +40,6 @@ public class ContentCheck {
     @Column(name = "max_score", nullable = false)
     private Short maxScore;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "banned_words_result", length = 8, nullable = false)
     private CheckResult bannedWordsResult;
 
@@ -48,11 +47,9 @@ public class ContentCheck {
     @Column(name = "banned_words_detail", columnDefinition = "jsonb")
     private Map<String, Object> bannedWordsDetail;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "title_length_result", length = 8, nullable = false)
     private CheckResult titleLengthResult;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "seo_keywords_result", length = 8, nullable = false)
     private CheckResult seoKeywordsResult;
 
@@ -60,11 +57,9 @@ public class ContentCheck {
     @Column(name = "seo_keywords_detail", columnDefinition = "jsonb")
     private Map<String, Object> seoKeywordsDetail;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "listing_rules_result", length = 8, nullable = false)
     private CheckResult listingRulesResult;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "formatting_result", length = 8, nullable = false)
     private CheckResult formattingResult;
 

@@ -26,11 +26,9 @@ public class SyncJob {
     @JoinColumn(name = "shop_id", nullable = false)
     private Shop shop;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "job_type", nullable = false, length = 10)
     private SyncJobType jobType;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 12)
     private SyncJobStatus status;
 

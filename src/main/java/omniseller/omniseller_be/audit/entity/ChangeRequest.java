@@ -33,7 +33,6 @@ public class ChangeRequest {
     @JoinColumn(name = "membership_id", nullable = false)
     private Membership membership;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "target_type", length = 20, nullable = false)
     private ChangeTargetType targetType;
 
@@ -49,7 +48,6 @@ public class ChangeRequest {
     @Column(name = "after_value", columnDefinition = "text")
     private String afterValue;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 12, nullable = false)
     private ChangeStatus status;
 

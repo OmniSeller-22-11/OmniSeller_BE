@@ -151,6 +151,6 @@ class AuthControllerTest extends TestBase {
                 .header("Authorization", "Bearer " + auth.accessToken()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data").isArray())
-            .andExpect(jsonPath("$.data[0].role").value("OWNER"));
+            .andExpect(jsonPath("$.data[0].role").value("owner"));
     }
 }

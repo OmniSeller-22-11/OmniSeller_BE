@@ -10,7 +10,7 @@ public interface CostProfileService {
 
     List<CostProfileResponse> getByWorkspace(UUID workspaceId);
 
-    List<CostProfileResponse> getByProduct(UUID productId);
+    List<CostProfileResponse> getByProduct(UUID workspaceId, UUID productId);
 
     CostProfileResponse upsert(UUID workspaceId, CostProfileRequest request);
 }

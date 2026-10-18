@@ -28,7 +28,7 @@ public class CostProfileController {
     @GetMapping("/product/{productId}")
     public ApiResponse<List<CostProfileResponse>> getByProduct(@PathVariable UUID workspaceId,
                                                                 @PathVariable UUID productId) {
-        return ApiResponse.ok(costProfileService.getByProduct(productId));
+        return ApiResponse.ok(costProfileService.getByProduct(workspaceId, productId));
     }
 
     @PostMapping

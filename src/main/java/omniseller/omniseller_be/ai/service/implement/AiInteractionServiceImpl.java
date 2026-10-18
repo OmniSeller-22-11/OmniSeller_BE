@@ -68,12 +68,12 @@ public class AiInteractionServiceImpl implements AiInteractionService {
         entity.setCreatedAt(Instant.now());
 
         if (request.productId() != null) {
-            Product product = productRepository.findById(request.productId())
+            Product product = productRepository.findByIdAndWorkspaceId(request.productId(), workspaceId)
                 .orElseThrow(() -> new NotFoundException("Product not found"));
             entity.setProduct(product);
         }
         if (request.shopId() != null) {
-            Shop shop = shopRepository.findById(request.shopId())
+            Shop shop = shopRepository.findByIdAndWorkspaceId(request.shopId(), workspaceId)
                 .orElseThrow(() -> new NotFoundException("Shop not found"));
             entity.setShop(shop);
         }

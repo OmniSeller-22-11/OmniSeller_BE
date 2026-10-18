@@ -28,7 +28,6 @@ public class Shop {
     @JoinColumn(name = "workspace_id", nullable = false)
     private Workspace workspace;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 15)
     private Channel channel;
 
@@ -38,7 +37,6 @@ public class Shop {
     @Column(name = "external_shop_id", length = 50)
     private String externalShopId;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "connection_status", nullable = false, length = 20)
     private ConnectionStatus connectionStatus;
 

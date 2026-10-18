@@ -12,6 +12,8 @@ public interface AiReminderRepository extends JpaRepository<AiReminder, UUID> {
 
     List<AiReminder> findByWorkspaceIdAndStatusOrderBySeverityAscCreatedAtDesc(UUID workspaceId, ReminderStatus status);
 
+    boolean existsByIdAndWorkspaceId(UUID id, UUID workspaceId);
+
     boolean existsByWorkspaceIdAndTargetProductIdAndReminderTypeAndStatus(
         UUID workspaceId, UUID targetProductId, ReminderType reminderType, ReminderStatus status);
 

@@ -35,7 +35,7 @@ public class BillingServiceImpl implements BillingService {
 
     @Override
     public SubscriptionResponse getCurrentSubscription(UUID workspaceId) {
-        Subscription sub = subscriptionRepository.findByWorkspaceId(workspaceId)
+        Subscription sub = subscriptionRepository.findByWorkspaceIdWithPlan(workspaceId)
             .orElseThrow(() -> new NotFoundException("Subscription not found"));
         return toSubscriptionResponse(sub);
     }

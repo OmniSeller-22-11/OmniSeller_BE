@@ -32,7 +32,6 @@ public class AuditLog {
     @Column(name = "membership_id", nullable = false)
     private UUID membershipId;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "action_type", length = 15, nullable = false)
     private ActionType actionType;
 

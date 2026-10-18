@@ -9,7 +9,7 @@ public interface ContentCheckService {
 
     List<ContentCheckResponse> getByWorkspace(UUID workspaceId);
 
-    List<ContentCheckResponse> getByProductListing(UUID productListingId);
+    List<ContentCheckResponse> getByProductListing(UUID workspaceId, UUID productListingId);
 
     ContentCheckResponse triggerCheck(UUID workspaceId, UUID productListingId);
 }

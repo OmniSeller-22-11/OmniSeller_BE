@@ -122,6 +122,6 @@ class AiInteractionControllerTest extends TestBase {
                     {"action":"applied"}
                     """))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.userAction").value("APPLIED"));
+            .andExpect(jsonPath("$.data.userAction").value("applied"));
     }
 }

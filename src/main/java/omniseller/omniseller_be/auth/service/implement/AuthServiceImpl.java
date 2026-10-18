@@ -18,6 +18,7 @@ import omniseller.omniseller_be.billing.enums.SubscriptionStatus;
 import omniseller.omniseller_be.billing.repository.PlanRepository;
 import omniseller.omniseller_be.billing.repository.SubscriptionRepository;
 import omniseller.omniseller_be.common.exception.BadRequestException;
+import omniseller.omniseller_be.common.exception.ConflictException;
 import omniseller.omniseller_be.common.security.AuthResult;
 import omniseller.omniseller_be.common.security.CredentialsAuthProvider;
 import omniseller.omniseller_be.common.security.JwtUtil;
@@ -84,7 +85,7 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public AuthWithRefresh register(RegisterRequest request) {
         if (userAccountRepository.findByEmail(request.email()).isPresent()) {
-            throw new BadRequestException("Email da duoc su dung");
+            throw new ConflictException("Email da duoc su dung");
         }
 
         String initials = request.name().trim().substring(0, Math.min(2, request.name().trim().length())).toUpperCase();

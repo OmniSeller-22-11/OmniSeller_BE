@@ -22,6 +22,51 @@ class SecurityTest extends TestBase {
     }
 
     @Test
+    void authenticatedUserCannotAccessAnotherWorkspace() throws Exception {
+        AuthResult auth = register("workspace-owner@test.com", "Test1234!", "Owner", "Workspace");
+
+        mockMvc.perform(get("/api/workspaces/00000000-0000-0000-0000-000000000002/members")
+                .header("Authorization", "Bearer " + auth.accessToken()))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void authenticatedUserCanAccessOwnWorkspace() throws Exception {
+        AuthResult auth = register("own-workspace@test.com", "Test1234!", "Owner", "Workspace");
+
+        mockMvc.perform(get("/api/workspaces/" + auth.workspaceId() + "/members")
+                .header("Authorization", "Bearer " + auth.accessToken()))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void standardPlanCannotAccessAdsFeature() throws Exception {
+        AuthResult auth = register("standard-plan@test.com", "Test1234!", "Owner", "Workspace");
+
+        mockMvc.perform(get("/api/workspaces/" + auth.workspaceId() + "/ad-campaigns")
+                .header("Authorization", "Bearer " + auth.accessToken()))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void userCannotReadAnotherMembershipAiHistory() throws Exception {
+        AuthResult auth = register("history-owner@test.com", "Test1234!", "Owner", "Workspace");
+
+        mockMvc.perform(get("/api/memberships/a0000000-0000-0000-0000-000000000001/ai/history")
+                .header("Authorization", "Bearer " + auth.accessToken()))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void userCannotReadAnotherAiInteraction() throws Exception {
+        AuthResult auth = register("interaction-owner@test.com", "Test1234!", "Owner", "Workspace");
+
+        mockMvc.perform(get("/api/ai/interactions/00000000-0000-0000-0000-000000000001")
+                .header("Authorization", "Bearer " + auth.accessToken()))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
     void publicEndpoint_plans_returns200() throws Exception {
         mockMvc.perform(get("/api/plans"))
             .andExpect(status().isOk());

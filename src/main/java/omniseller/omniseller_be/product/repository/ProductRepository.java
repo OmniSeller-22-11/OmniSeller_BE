@@ -7,8 +7,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.UUID;
+import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
+
+    Optional<Product> findByIdAndWorkspaceId(UUID id, UUID workspaceId);
 
     Page<Product> findByWorkspaceId(UUID workspaceId, Pageable pageable);
 

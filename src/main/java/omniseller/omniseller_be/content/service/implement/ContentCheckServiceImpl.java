@@ -1,6 +1,7 @@
 package omniseller.omniseller_be.content.service.implement;
 
 import omniseller.omniseller_be.common.exception.NotFoundException;
+import omniseller.omniseller_be.common.service.FeatureGateService;
 import omniseller.omniseller_be.content.dto.response.ContentCheckResponse;
 import omniseller.omniseller_be.content.entity.ContentCheck;
 import omniseller.omniseller_be.content.entity.RulePack;
@@ -25,18 +26,22 @@ public class ContentCheckServiceImpl implements ContentCheckService {
     private final ContentCheckRepository contentCheckRepository;
     private final ProductListingRepository productListingRepository;
     private final RulePackRepository rulePackRepository;
+    private final FeatureGateService featureGateService;
 
     public ContentCheckServiceImpl(ContentCheckRepository contentCheckRepository,
                                    ProductListingRepository productListingRepository,
-                                   RulePackRepository rulePackRepository) {
+                                   RulePackRepository rulePackRepository,
+                                   FeatureGateService featureGateService) {
         this.contentCheckRepository = contentCheckRepository;
         this.productListingRepository = productListingRepository;
         this.rulePackRepository = rulePackRepository;
+        this.featureGateService = featureGateService;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ContentCheckResponse> getByWorkspace(UUID workspaceId) {
+        featureGateService.requireFeature(workspaceId, "content_check");
         return contentCheckRepository.findByProductListingProductWorkspaceId(workspaceId).stream()
             .map(this::toResponse)
             .toList();
@@ -44,15 +49,18 @@ public class ContentCheckServiceImpl implements ContentCheckService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ContentCheckResponse> getByProductListing(UUID productListingId) {
+    public List<ContentCheckResponse> getByProductListing(UUID workspaceId, UUID productListingId) {
+        featureGateService.requireFeature(workspaceId, "content_check");
         return contentCheckRepository.findByProductListingId(productListingId).stream()
+            .filter(check -> check.getProductListing().getProduct().getWorkspace().getId().equals(workspaceId))
             .map(this::toResponse)
             .toList();
     }
 
     @Override
     public ContentCheckResponse triggerCheck(UUID workspaceId, UUID productListingId) {
-        ProductListing listing = productListingRepository.findById(productListingId)
+        featureGateService.requireFeature(workspaceId, "content_check");
+        ProductListing listing = productListingRepository.findByIdAndWorkspaceId(productListingId, workspaceId)
             .orElseThrow(() -> new NotFoundException("Product listing not found"));
 
         RulePack rulePack = rulePackRepository.findAll().stream().findFirst()

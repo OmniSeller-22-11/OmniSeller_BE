@@ -30,11 +30,9 @@ public class AiReminder {
     @JoinColumn(name = "workspace_id", nullable = false)
     private Workspace workspace;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "reminder_type", length = 25, nullable = false)
     private ReminderType reminderType;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "severity", length = 10, nullable = false)
     private Severity severity;
 
@@ -51,7 +49,6 @@ public class AiReminder {
     @Column(name = "action_label", length = 50)
     private String actionLabel;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 12, nullable = false)
     private ReminderStatus status;
 

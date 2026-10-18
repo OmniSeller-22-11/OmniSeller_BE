@@ -9,6 +9,7 @@ import omniseller.omniseller_be.ads.enums.ChannelAdType;
 import omniseller.omniseller_be.ads.repository.AdCampaignRepository;
 import omniseller.omniseller_be.ads.service.AdCampaignService;
 import omniseller.omniseller_be.common.exception.NotFoundException;
+import omniseller.omniseller_be.common.service.FeatureGateService;
 import omniseller.omniseller_be.product.entity.Product;
 import omniseller.omniseller_be.product.repository.ProductRepository;
 import omniseller.omniseller_be.shop.entity.Shop;
@@ -31,20 +32,24 @@ public class AdCampaignServiceImpl implements AdCampaignService {
     private final ProductRepository productRepository;
     private final ShopRepository shopRepository;
     private final WorkspaceRepository workspaceRepository;
+    private final FeatureGateService featureGateService;
 
     public AdCampaignServiceImpl(AdCampaignRepository adCampaignRepository,
                                  ProductRepository productRepository,
                                  ShopRepository shopRepository,
-                                 WorkspaceRepository workspaceRepository) {
+                                 WorkspaceRepository workspaceRepository,
+                                 FeatureGateService featureGateService) {
         this.adCampaignRepository = adCampaignRepository;
         this.productRepository = productRepository;
         this.shopRepository = shopRepository;
         this.workspaceRepository = workspaceRepository;
+        this.featureGateService = featureGateService;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<AdCampaignResponse> getByWorkspace(UUID workspaceId) {
+        featureGateService.requireFeature(workspaceId, "ads");
         return adCampaignRepository.findByWorkspaceId(workspaceId).stream()
             .map(this::toResponse)
             .toList();
@@ -52,11 +57,12 @@ public class AdCampaignServiceImpl implements AdCampaignService {
 
     @Override
     public AdCampaignResponse create(UUID workspaceId, AdCampaignRequest request) {
+        featureGateService.requireFeature(workspaceId, "ads");
         Workspace workspace = workspaceRepository.findById(workspaceId)
             .orElseThrow(() -> new NotFoundException("Workspace not found"));
-        Product product = productRepository.findById(request.productId())
+        Product product = productRepository.findByIdAndWorkspaceId(request.productId(), workspaceId)
             .orElseThrow(() -> new NotFoundException("Product not found"));
-        Shop shop = shopRepository.findById(request.shopId())
+        Shop shop = shopRepository.findByIdAndWorkspaceId(request.shopId(), workspaceId)
             .orElseThrow(() -> new NotFoundException("Shop not found"));
 
         AdCampaign campaign = new AdCampaign();
@@ -81,6 +87,7 @@ public class AdCampaignServiceImpl implements AdCampaignService {
     @Override
     @Transactional(readOnly = true)
     public AdCampaignResponse getById(UUID workspaceId, UUID campaignId) {
+        featureGateService.requireFeature(workspaceId, "ads");
         AdCampaign campaign = adCampaignRepository.findById(campaignId)
             .orElseThrow(() -> new NotFoundException("Campaign not found"));
         if (!campaign.getWorkspace().getId().equals(workspaceId)) {

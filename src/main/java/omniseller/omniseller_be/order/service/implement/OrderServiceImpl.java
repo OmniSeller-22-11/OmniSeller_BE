@@ -5,6 +5,7 @@ import omniseller.omniseller_be.order.dto.response.ReportSummaryResponse;
 import omniseller.omniseller_be.order.entity.OrderHeader;
 import omniseller.omniseller_be.order.repository.OrderHeaderRepository;
 import omniseller.omniseller_be.order.service.OrderService;
+import omniseller.omniseller_be.common.service.FeatureGateService;
 import omniseller.omniseller_be.shop.repository.ShopRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,15 +22,19 @@ public class OrderServiceImpl implements OrderService {
 
     private final OrderHeaderRepository orderHeaderRepository;
     private final ShopRepository shopRepository;
+    private final FeatureGateService featureGateService;
 
     public OrderServiceImpl(OrderHeaderRepository orderHeaderRepository,
-                            ShopRepository shopRepository) {
+                            ShopRepository shopRepository,
+                            FeatureGateService featureGateService) {
         this.orderHeaderRepository = orderHeaderRepository;
         this.shopRepository = shopRepository;
+        this.featureGateService = featureGateService;
     }
 
     @Override
     public Page<OrderHeaderResponse> getOrders(UUID workspaceId, Pageable pageable) {
+        featureGateService.requireFeature(workspaceId, "report");
         List<UUID> shopIds = shopRepository.findByWorkspaceId(workspaceId).stream()
             .map(s -> s.getId())
             .toList();
@@ -42,6 +47,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public ReportSummaryResponse getReportSummary(UUID workspaceId) {
+        featureGateService.requireFeature(workspaceId, "report");
         List<UUID> shopIds = shopRepository.findByWorkspaceId(workspaceId).stream()
             .map(s -> s.getId())
             .toList();

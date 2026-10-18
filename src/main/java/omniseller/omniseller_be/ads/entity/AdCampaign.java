@@ -44,11 +44,9 @@ public class AdCampaign {
     @Column(name = "name", length = 200, nullable = false)
     private String name;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "channel_ad_type", length = 15, nullable = false)
     private ChannelAdType channelAdType;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "objective", length = 15, nullable = false)
     private AdObjective objective;
 
@@ -70,7 +68,6 @@ public class AdCampaign {
     @Column(name = "roas_breakeven", precision = 6, scale = 2)
     private BigDecimal roasBreakeven;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "health_status", length = 20)
     private CampaignHealth healthStatus;
 

@@ -34,7 +34,6 @@ public class Subscription {
     @JoinColumn(name = "plan_id", nullable = false)
     private Plan plan;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "billing_cycle", nullable = false, length = 10)
     private BillingCycle billingCycle;
 
@@ -44,7 +43,6 @@ public class Subscription {
     @Column(name = "current_period_end", nullable = false)
     private LocalDate currentPeriodEnd;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 15)
     private SubscriptionStatus status;
 

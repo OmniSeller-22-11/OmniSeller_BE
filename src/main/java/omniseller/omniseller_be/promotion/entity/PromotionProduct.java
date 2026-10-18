@@ -35,7 +35,6 @@ public class PromotionProduct {
     @Column(name = "profit_after")
     private Long profitAfter;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "impact_label", length = 5)
     private ImpactLabel impactLabel;
 }

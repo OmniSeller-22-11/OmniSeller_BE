@@ -2,7 +2,7 @@ package omniseller.omniseller_be.common.security;
 
 import omniseller.omniseller_be.auth.entity.UserAccount;
 import omniseller.omniseller_be.auth.repository.UserAccountRepository;
-import omniseller.omniseller_be.common.exception.BadRequestException;
+import omniseller.omniseller_be.common.exception.UnauthorizedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -31,10 +31,10 @@ public class CredentialsAuthProvider implements AuthProvider {
         String password = params.get("password");
 
         UserAccount user = userAccountRepository.findByEmail(email)
-            .orElseThrow(() -> new BadRequestException("Invalid email or password"));
+            .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
 
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
-            throw new BadRequestException("Invalid email or password");
+            throw new UnauthorizedException("Invalid email or password");
         }
 
         return new AuthResult(user.getId(), user.getEmail(), user.getName(), false);

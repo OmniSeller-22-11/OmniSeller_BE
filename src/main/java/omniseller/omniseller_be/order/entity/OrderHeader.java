@@ -29,7 +29,6 @@ public class OrderHeader {
     @Column(name = "external_order_id", length = 50, nullable = false)
     private String externalOrderId;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 12, nullable = false)
     private OrderStatus status;
 

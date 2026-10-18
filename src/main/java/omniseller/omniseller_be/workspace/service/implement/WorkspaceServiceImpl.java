@@ -79,7 +79,7 @@ public class WorkspaceServiceImpl implements WorkspaceService {
         if (maxStaff != -1) {
             long currentCount = membershipRepository.countByWorkspaceId(workspaceId);
             if (currentCount >= maxStaff + 1) {
-                throw new BadRequestException("Đã đạt giới hạn nhân viên của gói hiện tại (" + maxStaff + ")");
+                throw new ForbiddenException("Đã đạt giới hạn nhân viên của gói hiện tại (" + maxStaff + ")");
             }
         }
 

@@ -29,7 +29,7 @@ public class ContentCheckController {
     public ApiResponse<List<ContentCheckResponse>> getByProductListing(
             @PathVariable UUID workspaceId,
             @PathVariable UUID productListingId) {
-        return ApiResponse.ok(contentCheckService.getByProductListing(productListingId));
+        return ApiResponse.ok(contentCheckService.getByProductListing(workspaceId, productListingId));
     }
 
     @PostMapping

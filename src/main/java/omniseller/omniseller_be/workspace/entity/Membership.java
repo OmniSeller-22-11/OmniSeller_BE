@@ -34,11 +34,9 @@ public class Membership {
     @JoinColumn(name = "user_id", nullable = false)
     private UserAccount user;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private MemberRole role;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private MemberStatus status;
 
