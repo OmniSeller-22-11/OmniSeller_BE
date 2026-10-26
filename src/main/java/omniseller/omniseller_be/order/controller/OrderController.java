@@ -2,12 +2,14 @@ package omniseller.omniseller_be.order.controller;
 
 import omniseller.omniseller_be.common.dto.ApiResponse;
 import omniseller.omniseller_be.order.dto.response.OrderHeaderResponse;
+import omniseller.omniseller_be.order.dto.response.DailyBreakdownResponse;
 import omniseller.omniseller_be.order.dto.response.ReportSummaryResponse;
 import omniseller.omniseller_be.order.service.OrderService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -29,5 +31,12 @@ public class OrderController {
     @GetMapping("/report-summary")
     public ApiResponse<ReportSummaryResponse> getReportSummary(@PathVariable UUID workspaceId) {
         return ApiResponse.ok(orderService.getReportSummary(workspaceId));
+    }
+
+    @GetMapping("/daily-breakdown")
+    public ApiResponse<List<DailyBreakdownResponse>> getDailyBreakdown(
+            @PathVariable UUID workspaceId,
+            @RequestParam(defaultValue = "30") int days) {
+        return ApiResponse.ok(orderService.getDailyBreakdown(workspaceId, days));
     }
 }
