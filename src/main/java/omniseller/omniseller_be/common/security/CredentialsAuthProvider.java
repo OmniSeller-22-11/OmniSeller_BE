@@ -33,7 +33,7 @@ public class CredentialsAuthProvider implements AuthProvider {
         UserAccount user = userAccountRepository.findByEmail(email)
             .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
 
-        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+        if (user.getPasswordHash() == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new UnauthorizedException("Invalid email or password");
         }
 
