@@ -1,0 +1,332 @@
+package omniseller.omniseller_be.ai.service.implement;
+
+import omniseller.omniseller_be.ai.config.AiGuardrails;
+import omniseller.omniseller_be.ai.config.AiProperties;
+import omniseller.omniseller_be.ai.dto.context.AiContext;
+import omniseller.omniseller_be.ai.dto.context.AiFact;
+import omniseller.omniseller_be.ai.dto.context.AiRuleHit;
+import omniseller.omniseller_be.ai.dto.request.AiInteractionRequest;
+import omniseller.omniseller_be.ai.enums.AiConfidence;
+import omniseller.omniseller_be.ai.enums.AiTemplate;
+import omniseller.omniseller_be.ai.service.AiContextAssembler;
+import omniseller.omniseller_be.common.exception.BadRequestException;
+import omniseller.omniseller_be.common.exception.FeatureLockedException;
+import omniseller.omniseller_be.common.exception.FeatureNotAvailableException;
+import omniseller.omniseller_be.order.dto.response.ShopOrderStatsResponse;
+import omniseller.omniseller_be.order.service.OrderService;
+import omniseller.omniseller_be.product.dto.ProfitBreakdown;
+import omniseller.omniseller_be.product.dto.request.PricingRequest;
+import omniseller.omniseller_be.product.dto.response.CostProfileResponse;
+import omniseller.omniseller_be.product.dto.response.PricingResponse;
+import omniseller.omniseller_be.product.dto.response.ProductResponse;
+import omniseller.omniseller_be.product.service.CostProfileService;
+import omniseller.omniseller_be.product.service.PricingService;
+import omniseller.omniseller_be.product.service.ProductService;
+import omniseller.omniseller_be.shop.dto.response.ShopPricingProfile;
+import omniseller.omniseller_be.shop.service.ShopService;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+public class AiContextAssemblerImpl implements AiContextAssembler {
+
+    private static final String VND = "VND";
+    private static final String PERCENT = "%";
+    private static final String TIMES = "x";
+    private static final String DAYS = "ngày";
+    private static final String ORDERS = "đơn";
+    private static final String CHARACTERS = "ký tự";
+    private static final String UNITS = "cái";
+    private static final String SOURCE_PRODUCT = "product";
+    private static final String SOURCE_CALCULATOR = "profit_calculator";
+    private static final String SOURCE_ORDERS = "orders";
+    private static final String SOURCE_TEXT = "selected_text";
+    private static final String SOURCE_RULES = "guardrails";
+    private static final int PERCENT_SCALE = 2;
+    private static final int DESCRIPTION_EXCERPT = 1_500;
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    private static final String INVALID_TEMPLATE = "Loại tác vụ AI không hợp lệ";
+    private static final String NOTE_PRODUCT_LOCKED = "Gói hiện tại chưa mở dữ liệu sản phẩm";
+    private static final String NOTE_PRICING_LOCKED = "Gói hiện tại chưa mở máy tính lãi";
+    private static final String NOTE_MISSING_COST = "Chưa có giá vốn nên chưa tính được lãi";
+    private static final String NOTE_MISSING_SHOP = "Chưa chọn gian hàng nên chưa áp bảng phí";
+    private static final String NOTE_MISSING_FEES = "Bảng phí còn thiếu: %s";
+    private static final String NOTE_SHORT_HISTORY = "Dữ liệu đơn mới có %d ngày, dưới %d ngày";
+
+    private final ProductService productService;
+    private final PricingService pricingService;
+    private final CostProfileService costProfileService;
+    private final ShopService shopService;
+    private final OrderService orderService;
+    private final AiGuardrails guardrails;
+    private final AiProperties.Context settings;
+
+    public AiContextAssemblerImpl(ProductService productService,
+                                  PricingService pricingService,
+                                  CostProfileService costProfileService,
+                                  ShopService shopService,
+                                  OrderService orderService,
+                                  AiGuardrails guardrails,
+                                  AiProperties properties) {
+        this.productService = productService;
+        this.pricingService = pricingService;
+        this.costProfileService = costProfileService;
+        this.shopService = shopService;
+        this.orderService = orderService;
+        this.guardrails = guardrails;
+        this.settings = properties.context();
+    }
+
+    @Override
+    public AiContext assemble(UUID workspaceId, AiInteractionRequest request) {
+        AiTemplate template = resolveTemplate(request.template());
+        Builder builder = new Builder();
+        builder.patchFields.add(AiFallbackAnswerFactoryImpl.SELECTED_TEXT);
+
+        ProductResponse product = request.productId() == null ? null : loadProduct(workspaceId, request.productId(), builder);
+        ShopPricingProfile shop = request.shopId() == null ? null : shopService.getPricingProfile(workspaceId, request.shopId());
+        if (product != null) {
+            addProduct(product, builder);
+        }
+        ShopOrderStatsResponse stats = null;
+        if (shop != null) {
+            builder.objects.put("shop", shopObject(shop));
+            stats = orderService.getShopOrderStats(workspaceId, shop.shopId(), settings.orderWindowDays());
+            addOrderStats(stats, builder);
+        }
+        if (product != null && product.costOfGoods() != null && product.price() != null && product.price() > 0) {
+            if (shop == null) {
+                builder.notes.add(NOTE_MISSING_SHOP);
+            } else {
+                addPricing(workspaceId, product, shop, stats, builder);
+            }
+        }
+        if (product == null && shop == null) {
+            builder.lower(AiConfidence.MEDIUM);
+        }
+        String selected = request.selectedText();
+        builder.fact("text.selected_length", "Độ dài đoạn bôi đen", BigDecimal.valueOf(selected.length()), CHARACTERS,
+            SOURCE_TEXT);
+        builder.fact("text.title_limit", "Giới hạn độ dài tiêu đề", BigDecimal.valueOf(guardrails.titleMaxLength()),
+            CHARACTERS, SOURCE_RULES);
+        List<AiRuleHit> ruleHits = guardrails.findBannedPhrases(selected).stream()
+            .map(banned -> new AiRuleHit(banned.code(), banned.phrase()))
+            .toList();
+        return new AiContext(
+            template.toJson(),
+            blankToNull(request.screen()),
+            blankToNull(request.contextLabel()),
+            selected,
+            request.userQuestion(),
+            builder.objects,
+            List.copyOf(builder.facts),
+            ruleHits,
+            List.copyOf(builder.patchFields),
+            builder.ceiling.toJson(),
+            List.copyOf(builder.notes));
+    }
+
+    private AiTemplate resolveTemplate(String value) {
+        if (value == null || value.isBlank()) {
+            return AiTemplate.GENERAL_QA;
+        }
+        return AiTemplate.fromJson(value).orElseThrow(() -> new BadRequestException(INVALID_TEMPLATE));
+    }
+
+    private ProductResponse loadProduct(UUID workspaceId, UUID productId, Builder builder) {
+        try {
+            return productService.getProduct(workspaceId, productId);
+        } catch (FeatureNotAvailableException | FeatureLockedException e) {
+            builder.notes.add(NOTE_PRODUCT_LOCKED);
+            builder.lower(AiConfidence.LOW);
+            return null;
+        }
+    }
+
+    private void addProduct(ProductResponse product, Builder builder) {
+        Map<String, Object> object = new LinkedHashMap<>();
+        object.put("sku", product.sku());
+        object.put("name", product.name());
+        object.put("category_path", product.categoryPath());
+        object.put("brand", product.brand());
+        object.put("description_excerpt", excerpt(product.description()));
+        builder.objects.put("product", object);
+        builder.patchFields.add("product.name");
+        builder.patchFields.add("product.description");
+        builder.patchFields.add(AiFallbackAnswerFactoryImpl.PRODUCT_PRICE);
+        if (product.price() != null) {
+            builder.fact(AiFallbackAnswerFactoryImpl.PRODUCT_PRICE, "Giá bán", BigDecimal.valueOf(product.price()), VND,
+                SOURCE_PRODUCT);
+        }
+        if (product.costOfGoods() != null) {
+            builder.fact("product.cost_of_goods", "Giá vốn", BigDecimal.valueOf(product.costOfGoods()), VND,
+                SOURCE_PRODUCT);
+        } else {
+            builder.notes.add(NOTE_MISSING_COST);
+            builder.lower(AiConfidence.LOW);
+        }
+        if (product.stock() != null) {
+            builder.fact("product.stock", "Tồn kho", BigDecimal.valueOf(product.stock()), UNITS, SOURCE_PRODUCT);
+        }
+        if (product.name() != null) {
+            builder.fact("product.name_length", "Độ dài tên sản phẩm", BigDecimal.valueOf(product.name().length()),
+                CHARACTERS, SOURCE_PRODUCT);
+        }
+        builder.fact("product.image_count", "Số ảnh", BigDecimal.valueOf(product.images() == null ? 0 : product.images().size()),
+            "ảnh", SOURCE_PRODUCT);
+    }
+
+    private void addOrderStats(ShopOrderStatsResponse stats, Builder builder) {
+        builder.fact("orders.window_days", "Số ngày xét", BigDecimal.valueOf(stats.windowDays()), DAYS, SOURCE_ORDERS);
+        builder.fact("orders.count", "Số đơn trong kỳ", BigDecimal.valueOf(stats.orders()), ORDERS, SOURCE_ORDERS);
+        builder.fact("orders.gmv", "Doanh thu không tính đơn huỷ", BigDecimal.valueOf(stats.gmv()), VND, SOURCE_ORDERS);
+        builder.fact("orders.data_span_days", "Số ngày có dữ liệu", BigDecimal.valueOf(stats.dataSpanDays()), DAYS,
+            SOURCE_ORDERS);
+        if (stats.orders() > 0) {
+            builder.fact("orders.cancelled_rate_pct", "Tỷ lệ huỷ",
+                ratio(stats.cancelledOrders(), stats.orders()), PERCENT, SOURCE_ORDERS);
+        }
+        deliveredRate(stats).ifPresent(rate ->
+            builder.fact("orders.delivered_rate_pct", "Tỷ lệ giao thành công", rate, PERCENT, SOURCE_ORDERS));
+        if (stats.dataSpanDays() < settings.minDataDays()) {
+            builder.notes.add(NOTE_SHORT_HISTORY.formatted(stats.dataSpanDays(), settings.minDataDays()));
+            builder.lower(AiConfidence.LOW);
+        }
+    }
+
+    private void addPricing(UUID workspaceId, ProductResponse product, ShopPricingProfile shop,
+                            ShopOrderStatsResponse stats, Builder builder) {
+        Optional<CostProfileResponse> costProfile = loadCostProfile(workspaceId, product.id(), shop.shopId(), builder);
+        if (costProfile.isEmpty() && builder.pricingLocked) {
+            return;
+        }
+        Long shipping = costProfile.map(CostProfileResponse::shippingCost).orElse(null);
+        Long adCost = costProfile.map(CostProfileResponse::adCostPerOrder).orElse(null);
+        BigDecimal delivered = stats == null ? null : deliveredRate(stats).orElse(null);
+        PricingResponse pricing = pricingService.calculate(workspaceId,
+            pricingRequest(shop.shopId(), product.price(), product.costOfGoods(), shipping, adCost, delivered));
+        ProfitBreakdown breakdown = pricing.breakdown();
+        builder.fact("pricing.total_fees", "Tổng phí sàn và thuế mỗi đơn", BigDecimal.valueOf(breakdown.totalFees()), VND,
+            SOURCE_CALCULATOR);
+        builder.fact(AiFallbackAnswerFactoryImpl.CONTRIBUTION_MARGIN, "Lãi mỗi đơn trước quảng cáo",
+            BigDecimal.valueOf(breakdown.contributionMargin()), VND, SOURCE_CALCULATOR);
+        builder.fact("pricing.contribution_margin_pct", "Biên lãi trước quảng cáo",
+            scale(breakdown.contributionMarginPct()), PERCENT, SOURCE_CALCULATOR);
+        if (breakdown.adCostPerOrder() > 0) {
+            builder.fact("pricing.ad_cost_per_order", "Chi phí quảng cáo mỗi đơn",
+                BigDecimal.valueOf(breakdown.adCostPerOrder()), VND, SOURCE_CALCULATOR);
+        }
+        builder.fact("pricing.profit_after_ads", "Lãi mỗi đơn sau quảng cáo",
+            BigDecimal.valueOf(breakdown.profitAfterAds()), VND, SOURCE_CALCULATOR);
+        builder.fact(AiFallbackAnswerFactoryImpl.PROFIT_AFTER_ADS_PCT, "Biên lãi sau quảng cáo",
+            scale(breakdown.profitAfterAdsPct()), PERCENT, SOURCE_CALCULATOR);
+        if (breakdown.breakevenRoas() != null) {
+            builder.fact("pricing.breakeven_roas", "ROAS hoà vốn", scale(breakdown.breakevenRoas()), TIMES,
+                SOURCE_CALCULATOR);
+        }
+        if (pricing.breakevenPrice() != null) {
+            builder.fact("pricing.breakeven_price", "Giá hoà vốn", BigDecimal.valueOf(pricing.breakevenPrice()), VND,
+                SOURCE_CALCULATOR);
+        }
+        builder.fact(AiFallbackAnswerFactoryImpl.TARGET_MARGIN_PCT, "Biên lãi mục tiêu",
+            scale(settings.targetMarginPct()), PERCENT, SOURCE_CALCULATOR);
+        if (pricing.targetRoas() != null) {
+            builder.fact("pricing.target_roas", "ROAS mục tiêu", scale(pricing.targetRoas()), TIMES, SOURCE_CALCULATOR);
+        }
+        if (pricing.priceForTargetMargin() != null) {
+            builder.fact(AiFallbackAnswerFactoryImpl.PRICE_FOR_TARGET, "Giá để đạt biên mục tiêu",
+                BigDecimal.valueOf(pricing.priceForTargetMargin()), VND, SOURCE_CALCULATOR);
+            PricingResponse atTarget = pricingService.calculate(workspaceId, pricingRequest(shop.shopId(),
+                pricing.priceForTargetMargin(), product.costOfGoods(), shipping, adCost, delivered));
+            builder.fact(AiFallbackAnswerFactoryImpl.PROFIT_GAIN_AT_TARGET, "Lãi thêm mỗi đơn nếu đổi sang giá mục tiêu",
+                BigDecimal.valueOf(atTarget.breakdown().profitAfterAds() - breakdown.profitAfterAds()), VND,
+                SOURCE_CALCULATOR);
+        }
+        if (!pricing.missingFeeTypes().isEmpty()) {
+            builder.notes.add(NOTE_MISSING_FEES.formatted(pricing.missingFeeTypes().stream()
+                .map(type -> type.toJson())
+                .toList()));
+            builder.lower(AiConfidence.LOW);
+        }
+    }
+
+    private Optional<CostProfileResponse> loadCostProfile(UUID workspaceId, UUID productId, UUID shopId, Builder builder) {
+        try {
+            return costProfileService.getByProduct(workspaceId, productId).stream()
+                .filter(profile -> shopId.equals(profile.shopId()))
+                .findFirst();
+        } catch (FeatureNotAvailableException | FeatureLockedException e) {
+            builder.pricingLocked = true;
+            builder.notes.add(NOTE_PRICING_LOCKED);
+            builder.lower(AiConfidence.LOW);
+            return Optional.empty();
+        }
+    }
+
+    private PricingRequest pricingRequest(UUID shopId, Long price, Long cost, Long shipping, Long adCost,
+                                          BigDecimal deliveredRatePct) {
+        return new PricingRequest(shopId, price, cost, shipping, null, null, adCost, null, deliveredRatePct,
+            settings.targetMarginPct());
+    }
+
+    private Optional<BigDecimal> deliveredRate(ShopOrderStatsResponse stats) {
+        long settled = stats.completedOrders() + stats.cancelledOrders();
+        if (settled < settings.minOrdersForDeliveredRate() || stats.completedOrders() == 0) {
+            return Optional.empty();
+        }
+        return Optional.of(ratio(stats.completedOrders(), settled));
+    }
+
+    private static Map<String, Object> shopObject(ShopPricingProfile shop) {
+        Map<String, Object> object = new LinkedHashMap<>();
+        object.put("channel", shop.channel().toJson());
+        object.put("shop_type", shop.shopType().toJson());
+        object.put("business_entity", shop.businessEntity().toJson());
+        return object;
+    }
+
+    private static BigDecimal ratio(long part, long total) {
+        return BigDecimal.valueOf(part).multiply(HUNDRED).divide(BigDecimal.valueOf(total), PERCENT_SCALE,
+            RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal scale(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value.setScale(PERCENT_SCALE, RoundingMode.HALF_UP);
+    }
+
+    private static String excerpt(String text) {
+        if (text == null || text.length() <= DESCRIPTION_EXCERPT) {
+            return text;
+        }
+        return text.substring(0, DESCRIPTION_EXCERPT);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private static final class Builder {
+        private final Map<String, Map<String, Object>> objects = new LinkedHashMap<>();
+        private final List<AiFact> facts = new ArrayList<>();
+        private final List<String> notes = new ArrayList<>();
+        private final List<String> patchFields = new ArrayList<>();
+        private AiConfidence ceiling = AiConfidence.HIGH;
+        private boolean pricingLocked;
+
+        private void fact(String key, String label, BigDecimal value, String unit, String source) {
+            facts.add(new AiFact(key, label, value, unit, source));
+        }
+
+        private void lower(AiConfidence limit) {
+            ceiling = ceiling.atMost(limit);
+        }
+    }
+}

@@ -1,0 +1,26 @@
+{
+  "version": "2026-12-10.1",
+  "templates": {
+    "general_qa": {
+      "instruction": "Trả lời câu hỏi của người bán về đối tượng đang chọn, dựa trên dữ liệu shop đi kèm."
+    },
+    "content_check": {
+      "instruction": "Kiểm tra đoạn bôi đen theo quy định của sàn và luật quảng cáo Việt Nam. Nêu vi phạm, giải thích ngắn và đưa bản viết lại qua patch field selected_text."
+    },
+    "listing_check": {
+      "instruction": "Chấm listing theo tiêu đề, mô tả, từ khoá, danh mục và hình ảnh. Mỗi vấn đề đi kèm patch có thể áp dụng."
+    },
+    "price_advice": {
+      "instruction": "Đánh giá giá bán dựa trên facts của máy tính lãi: biên lãi, giá hoà vốn, giá cho biên mục tiêu. Gợi ý giá luôn nêu biên lãi sau khi đổi."
+    },
+    "ads_advice": {
+      "instruction": "Đánh giá quảng cáo dựa trên ROAS hoà vốn, ROAS mục tiêu và số liệu chiến dịch. Gợi ý tăng, giảm hoặc dừng kèm nguồn số liệu."
+    },
+    "report_explain": {
+      "instruction": "Giải thích con số đang bôi đen bằng các thành phần có trong facts, chỉ ra điểm bất thường và việc nên làm."
+    },
+    "promo_check": {
+      "instruction": "Kiểm tra chương trình khuyến mãi: điều kiện áp dụng và lãi sau giảm giá dựa trên facts. SKU lỗ phải được nêu rõ."
+    }
+  }
+}

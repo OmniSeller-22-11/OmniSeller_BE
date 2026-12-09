@@ -1,0 +1,156 @@
+package omniseller.omniseller_be.ai.service.implement;
+
+import omniseller.omniseller_be.ai.config.AiGuardrails;
+import omniseller.omniseller_be.ai.dto.answer.AiAnswer;
+import omniseller.omniseller_be.ai.dto.answer.AiAnswerMetric;
+import omniseller.omniseller_be.ai.dto.answer.AiAnswerPatch;
+import omniseller.omniseller_be.ai.dto.answer.AiAnswerReason;
+import omniseller.omniseller_be.ai.dto.answer.AiAnswerSuggestion;
+import omniseller.omniseller_be.ai.dto.context.AiContext;
+import omniseller.omniseller_be.ai.dto.context.AiFact;
+import omniseller.omniseller_be.ai.dto.context.AiRuleHit;
+import omniseller.omniseller_be.ai.enums.AiConfidence;
+import omniseller.omniseller_be.ai.service.AiFallbackAnswerFactory;
+import omniseller.omniseller_be.ai.support.VietnameseNumbers;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+@Service
+public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
+
+    static final String SELECTED_TEXT = "selected_text";
+    static final String PRODUCT_PRICE = "product.price";
+    static final String CONTRIBUTION_MARGIN = "pricing.contribution_margin";
+    static final String PROFIT_AFTER_ADS_PCT = "pricing.profit_after_ads_pct";
+    static final String TARGET_MARGIN_PCT = "pricing.target_margin_pct";
+    static final String PRICE_FOR_TARGET = "pricing.price_for_target_margin";
+    static final String PROFIT_GAIN_AT_TARGET = "pricing.profit_gain_at_target_price";
+    static final String SELECTED_LENGTH = "text.selected_length";
+
+    private static final List<String> SUMMARY_METRICS = List.of(
+        "product.price", "pricing.contribution_margin", "pricing.contribution_margin_pct",
+        "pricing.profit_after_ads", "pricing.breakeven_price", "pricing.breakeven_roas",
+        "pricing.price_for_target_margin", "pricing.target_roas");
+    private static final String MASK = "[cần sửa]";
+    private static final String CURRENCY = "đ";
+
+    private final AiGuardrails guardrails;
+
+    public AiFallbackAnswerFactoryImpl(AiGuardrails guardrails) {
+        this.guardrails = guardrails;
+    }
+
+    @Override
+    public AiAnswer build(AiContext context) {
+        List<AiAnswerMetric> metrics = summaryMetrics(context);
+        if (!context.ruleHits().isEmpty()) {
+            return bannedPhraseAnswer(context, metrics);
+        }
+        Optional<AiFact> margin = context.fact(CONTRIBUTION_MARGIN);
+        if (margin.isPresent() && margin.get().value().signum() <= 0) {
+            return losingPriceAnswer(context, margin.get(), metrics);
+        }
+        Optional<AiFact> profitPct = context.fact(PROFIT_AFTER_ADS_PCT);
+        Optional<AiFact> targetPct = context.fact(TARGET_MARGIN_PCT);
+        if (profitPct.isPresent() && targetPct.isPresent()
+            && profitPct.get().value().compareTo(targetPct.get().value()) < 0) {
+            return answer("needs_improvement",
+                "Biên lãi sau quảng cáo " + percent(profitPct.get()) + " thấp hơn mục tiêu " + percent(targetPct.get()),
+                List.of(new AiAnswerReason("Biên lãi sau quảng cáo đang là " + percent(profitPct.get()) + ".",
+                    profitPct.get().key())),
+                metrics, priceSuggestion(context).map(List::of).orElse(List.of()), List.of());
+        }
+        Optional<AiFact> length = context.fact(SELECTED_LENGTH);
+        String selected = context.selectedText();
+        if (length.isPresent() && selected != null && !selected.contains("\n")
+            && length.get().value().intValue() > guardrails.titleMaxLength()) {
+            return answer("needs_improvement",
+                "Đoạn chọn dài " + VietnameseNumbers.format(length.get().value()) + " ký tự, vượt giới hạn tiêu đề "
+                    + guardrails.titleMaxLength() + " ký tự",
+                List.of(new AiAnswerReason("Tiêu đề quá dài dễ bị cắt khi hiển thị trên sàn.", length.get().key())),
+                metrics, List.of(), List.of());
+        }
+        return answer("ok", "Chưa phát hiện vấn đề theo các quy tắc hiện có",
+            List.of(new AiAnswerReason("Không có cụm từ bị cấm và dữ liệu hiện có chưa cho thấy rủi ro.", null)),
+            metrics, List.of(), List.of());
+    }
+
+    private AiAnswer bannedPhraseAnswer(AiContext context, List<AiAnswerMetric> metrics) {
+        List<AiAnswerReason> reasons = new ArrayList<>();
+        List<String> codes = new ArrayList<>();
+        String masked = context.selectedText();
+        for (AiRuleHit hit : context.ruleHits()) {
+            reasons.add(new AiAnswerReason("Cụm \"" + hit.phrase() + "\" vi phạm quy định quảng cáo của sàn.",
+                hit.code()));
+            codes.add(hit.code());
+            masked = mask(masked, hit.phrase());
+        }
+        List<AiAnswerSuggestion> suggestions = List.of(new AiAnswerSuggestion(
+            "Thay cụm từ bị cấm",
+            "Dùng từ ngữ trung lập để tránh bị gỡ sản phẩm.",
+            List.of(new AiAnswerPatch(SELECTED_TEXT, context.selectedText(), masked)),
+            null));
+        return answer("risky", "Đoạn văn có cụm từ bị cấm: \"" + context.ruleHits().getFirst().phrase() + "\"",
+            reasons, metrics, suggestions, codes);
+    }
+
+    private AiAnswer losingPriceAnswer(AiContext context, AiFact margin, List<AiAnswerMetric> metrics) {
+        String loss = VietnameseNumbers.format(margin.value().abs()) + CURRENCY;
+        return answer("risky", "Giá hiện tại lỗ " + loss + " mỗi đơn trước quảng cáo",
+            List.of(new AiAnswerReason("Sau giá vốn, phí sàn, thuế và vận chuyển, mỗi đơn lỗ " + loss + ".",
+                margin.key())),
+            metrics, priceSuggestion(context).map(List::of).orElse(List.of()), List.of());
+    }
+
+    private Optional<AiAnswerSuggestion> priceSuggestion(AiContext context) {
+        Optional<AiFact> price = context.fact(PRODUCT_PRICE);
+        Optional<AiFact> target = context.fact(PRICE_FOR_TARGET);
+        if (price.isEmpty() || target.isEmpty() || !context.patchFields().contains(PRODUCT_PRICE)) {
+            return Optional.empty();
+        }
+        Long impact = context.fact(PROFIT_GAIN_AT_TARGET).map(fact -> fact.value().longValue()).orElse(null);
+        return Optional.of(new AiAnswerSuggestion(
+            "Đưa giá về mức đạt biên mục tiêu",
+            "Giá để đạt biên mục tiêu là " + VietnameseNumbers.format(target.get().value()) + CURRENCY + ".",
+            List.of(new AiAnswerPatch(PRODUCT_PRICE, plain(price.get().value()), plain(target.get().value()))),
+            impact));
+    }
+
+    private static AiAnswer answer(String verdict, String headline, List<AiAnswerReason> reasons,
+                                   List<AiAnswerMetric> metrics, List<AiAnswerSuggestion> suggestions,
+                                   List<String> ruleRefs) {
+        return new AiAnswer(verdict, headline, reasons, metrics, suggestions, AiConfidence.LOW.toJson(), ruleRefs,
+            List.of());
+    }
+
+    private static List<AiAnswerMetric> summaryMetrics(AiContext context) {
+        List<AiAnswerMetric> metrics = new ArrayList<>();
+        for (String key : SUMMARY_METRICS) {
+            context.fact(key).ifPresent(fact ->
+                metrics.add(new AiAnswerMetric(fact.key(), fact.value(), fact.unit(), fact.source())));
+        }
+        return metrics;
+    }
+
+    private static String percent(AiFact fact) {
+        return VietnameseNumbers.format(fact.value()) + "%";
+    }
+
+    private static String plain(BigDecimal value) {
+        return value.stripTrailingZeros().toPlainString();
+    }
+
+    private static String mask(String text, String phrase) {
+        String normalized = Normalizer.normalize(text, Normalizer.Form.NFC);
+        return Pattern.compile(Pattern.quote(phrase), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+            .matcher(normalized)
+            .replaceAll(Matcher.quoteReplacement(MASK));
+    }
+}

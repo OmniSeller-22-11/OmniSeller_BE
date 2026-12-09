@@ -1,29 +1,118 @@
 {
   "provider": "ollama",
   "model": "synthetic",
-  "schema": "content_analysis",
+  "template": "price_advice",
   "expect": "OK",
   "status": 200,
   "input": {
-    "selectedText": "Bình giữ nhiệt inox 304 900ml",
-    "userQuestion": "Đoạn này đúng quy định chưa?",
-    "channelName": "TikTok Shop",
-    "productName": "Bình giữ nhiệt 900ml"
+    "template": "price_advice",
+    "screen": null,
+    "context_label": null,
+    "selected_text": "200000",
+    "question": "Giá này có lãi không?",
+    "objects": {
+      "product": {
+        "sku": "BGN-900",
+        "name": "Bình giữ nhiệt 900ml",
+        "category_path": "Nhà cửa > Bình nước",
+        "brand": null,
+        "description_excerpt": null
+      },
+      "shop": {
+        "channel": "shopee",
+        "shop_type": "normal",
+        "business_entity": "household"
+      }
+    },
+    "facts": [
+      {
+        "key": "product.price",
+        "label": "Giá bán",
+        "value": 200000,
+        "unit": "VND",
+        "source": "product"
+      },
+      {
+        "key": "product.cost_of_goods",
+        "label": "Giá vốn",
+        "value": 90000,
+        "unit": "VND",
+        "source": "product"
+      },
+      {
+        "key": "pricing.contribution_margin",
+        "label": "Lãi mỗi đơn trước quảng cáo",
+        "value": 57000,
+        "unit": "VND",
+        "source": "profit_calculator"
+      },
+      {
+        "key": "pricing.contribution_margin_pct",
+        "label": "Biên lãi trước quảng cáo",
+        "value": 28.5,
+        "unit": "%",
+        "source": "profit_calculator"
+      },
+      {
+        "key": "pricing.breakeven_roas",
+        "label": "ROAS hoà vốn",
+        "value": 3.51,
+        "unit": "x",
+        "source": "profit_calculator"
+      },
+      {
+        "key": "pricing.target_margin_pct",
+        "label": "Biên lãi mục tiêu",
+        "value": 10.0,
+        "unit": "%",
+        "source": "profit_calculator"
+      },
+      {
+        "key": "pricing.target_roas",
+        "label": "ROAS mục tiêu",
+        "value": 5.41,
+        "unit": "x",
+        "source": "profit_calculator"
+      },
+      {
+        "key": "text.selected_length",
+        "label": "Độ dài đoạn bôi đen",
+        "value": 6,
+        "unit": "ký tự",
+        "source": "selected_text"
+      }
+    ],
+    "rule_hits": [],
+    "patch_fields": [
+      "selected_text",
+      "product.name",
+      "product.description",
+      "product.price"
+    ],
+    "confidence_ceiling": "high",
+    "notes": []
   },
   "response": {
-    "id": "chatcmpl-synthetic-ollama-ok",
+    "id": "chatcmpl-ollama-ok",
     "object": "chat.completion",
     "model": "synthetic",
-    "system_fingerprint": "fp_ollama",
     "choices": [
       {
         "index": 0,
         "message": {
           "role": "assistant",
-          "content": "{\"verdict\":\"ok\",\"riskLevel\":\"low\",\"reason\":\"Nội dung không có từ ngữ cấm.\",\"suggestion\":null}"
+          "content": "{\"verdict\": \"ok\", \"headline\": \"Mỗi đơn lãi 57.000đ trước quảng cáo, biên 28,5%\", \"reasons\": [{\"text\": \"Giá 200.000đ trừ giá vốn, phí sàn, thuế và vận chuyển còn lãi 57.000đ.\", \"evidence_ref\": \"pricing.contribution_margin\"}, {\"text\": \"Muốn lãi 10% sau quảng cáo thì ROAS cần đạt 5,41.\", \"evidence_ref\": \"pricing.target_roas\"}], \"metrics\": [{\"name\": \"pricing.contribution_margin\", \"value\": 57000, \"unit\": \"VND\", \"source\": \"profit_calculator\"}, {\"name\": \"pricing.breakeven_roas\", \"value\": 3.51, \"unit\": \"x\", \"source\": \"profit_calculator\"}], \"suggestions\": [], \"confidence\": \"high\", \"rule_refs\": [], \"follow_ups\": [\"Bạn muốn xem ngân sách quảng cáo phù hợp không?\"]}",
+          "refusal": null
         },
         "finish_reason": "stop"
       }
-    ]
+    ],
+    "usage": {
+      "prompt_tokens": 812,
+      "completion_tokens": 164,
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    }
   }
 }

@@ -1,0 +1,64 @@
+{
+  "type": "object",
+  "properties": {
+    "verdict": { "type": "string", "enum": ["ok", "needs_improvement", "risky"] },
+    "headline": { "type": "string" },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string" },
+          "evidence_ref": { "type": ["string", "null"] }
+        },
+        "required": ["text", "evidence_ref"],
+        "additionalProperties": false
+      }
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "value": { "type": "number" },
+          "unit": { "type": "string" },
+          "source": { "type": "string" }
+        },
+        "required": ["name", "value", "unit", "source"],
+        "additionalProperties": false
+      }
+    },
+    "suggestions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "rationale": { "type": "string" },
+          "patch": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": { "type": "string" },
+                "from": { "type": ["string", "null"] },
+                "to": { "type": "string" }
+              },
+              "required": ["field", "from", "to"],
+              "additionalProperties": false
+            }
+          },
+          "impact_vnd": { "type": ["integer", "null"] }
+        },
+        "required": ["title", "rationale", "patch", "impact_vnd"],
+        "additionalProperties": false
+      }
+    },
+    "confidence": { "type": "string", "enum": ["low", "medium", "high"] },
+    "rule_refs": { "type": "array", "items": { "type": "string" } },
+    "follow_ups": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["verdict", "headline", "reasons", "metrics", "suggestions", "confidence", "rule_refs", "follow_ups"],
+  "additionalProperties": false
+}

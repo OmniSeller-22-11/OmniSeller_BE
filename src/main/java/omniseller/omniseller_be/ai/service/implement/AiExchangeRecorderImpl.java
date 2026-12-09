@@ -46,7 +46,7 @@ public class AiExchangeRecorderImpl implements AiExchangeRecorder {
         Map<String, Object> document = new LinkedHashMap<>();
         document.put("provider", exchange.provider());
         document.put("model", exchange.model());
-        document.put("schema", exchange.schemaName());
+        document.put("template", exchange.template());
         document.put("recordedAt", recordedAt.toString());
         document.put("latencyMs", exchange.latencyMs());
         document.put("status", exchange.status());
@@ -64,7 +64,7 @@ public class AiExchangeRecorderImpl implements AiExchangeRecorder {
     }
 
     private String fileName(AiExchange exchange, Instant recordedAt) {
-        String label = exchange.provider() + "-" + exchange.model() + "-" + exchange.schemaName();
+        String label = exchange.provider() + "-" + exchange.model() + "-" + exchange.template();
         String suffix = UUID.randomUUID().toString().substring(0, SUFFIX_LENGTH);
         return FILE_TIME.format(recordedAt) + "-" + UNSAFE_FILE_CHARS.matcher(label).replaceAll("-") + "-" + suffix + ".json";
     }

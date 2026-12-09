@@ -15,6 +15,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class AiPropertiesBindingTest {
@@ -41,7 +42,16 @@ class AiPropertiesBindingTest {
         assertEquals(1200, ollama.maxOutputTokens());
         assertEquals(180, ollama.timeoutSeconds());
 
+        assertEquals(0, new java.math.BigDecimal("0.10").compareTo(openai.inputUsdPerMillion()));
+        assertEquals(0, new java.math.BigDecimal("0.50").compareTo(openai.outputUsdPerMillion()));
+        assertEquals(0, java.math.BigDecimal.ZERO.compareTo(ollama.inputUsdPerMillion()));
+
         assertFalse(properties.recording().enabled());
+        assertTrue(properties.cache().enabled());
+        assertEquals(24, properties.cache().ttlHours());
+        assertEquals(30, properties.context().orderWindowDays());
+        assertEquals(14, properties.context().minDataDays());
+        assertEquals(0, java.math.BigDecimal.TEN.compareTo(properties.context().targetMarginPct()));
     }
 
     private static AiProperties bindDefaults() throws IOException {

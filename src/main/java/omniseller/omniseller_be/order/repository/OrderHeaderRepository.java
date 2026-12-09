@@ -34,4 +34,19 @@ public interface OrderHeaderRepository extends JpaRepository<OrderHeader, OrderH
         @org.springframework.data.repository.query.Param("startInclusive") Instant startInclusive,
         @org.springframework.data.repository.query.Param("endExclusive") Instant endExclusive
     );
+
+    @Query(value = """
+        SELECT CAST(COUNT(*) AS BIGINT),
+               CAST(COALESCE(SUM(total_amount) FILTER (WHERE status <> 'cancelled'), 0) AS BIGINT),
+               CAST(COUNT(*) FILTER (WHERE status = 'completed') AS BIGINT),
+               CAST(COUNT(*) FILTER (WHERE status = 'cancelled') AS BIGINT),
+               CAST(EXTRACT(EPOCH FROM MIN(ordered_at)) AS BIGINT)
+          FROM order_header
+         WHERE shop_id = :shopId
+           AND ordered_at >= :since
+        """, nativeQuery = true)
+    List<Object[]> aggregateShopStats(
+        @org.springframework.data.repository.query.Param("shopId") UUID shopId,
+        @org.springframework.data.repository.query.Param("since") Instant since
+    );
 }

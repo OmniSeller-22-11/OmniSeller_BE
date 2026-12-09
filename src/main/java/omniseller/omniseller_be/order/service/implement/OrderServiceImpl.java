@@ -3,6 +3,8 @@ package omniseller.omniseller_be.order.service.implement;
 import omniseller.omniseller_be.order.dto.response.OrderHeaderResponse;
 import omniseller.omniseller_be.order.dto.response.DailyBreakdownResponse;
 import omniseller.omniseller_be.order.dto.response.ReportSummaryResponse;
+import omniseller.omniseller_be.order.dto.response.ShopOrderStatsResponse;
+import omniseller.omniseller_be.common.exception.NotFoundException;
 import omniseller.omniseller_be.order.entity.OrderHeader;
 import omniseller.omniseller_be.order.repository.OrderHeaderRepository;
 import omniseller.omniseller_be.order.service.OrderService;
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -23,6 +26,8 @@ import java.util.UUID;
 @Service
 @Transactional(readOnly = true)
 public class OrderServiceImpl implements OrderService {
+
+    private static final long SECONDS_PER_DAY = 86_400L;
 
     private final OrderHeaderRepository orderHeaderRepository;
     private final ShopRepository shopRepository;
@@ -71,6 +76,29 @@ public class OrderServiceImpl implements OrderService {
         return new ReportSummaryResponse(totalGmv, totalOrders, netProfit, avgRoas);
     }
 
+
+    @Override
+    public ShopOrderStatsResponse getShopOrderStats(UUID workspaceId, UUID shopId, int days) {
+        shopRepository.findByIdAndWorkspaceId(shopId, workspaceId)
+            .orElseThrow(() -> new NotFoundException("Shop not found"));
+        Instant now = Instant.now();
+        List<Object[]> rows = orderHeaderRepository.aggregateShopStats(shopId, now.minus(Duration.ofDays(days)));
+        if (rows.isEmpty()) {
+            return new ShopOrderStatsResponse(days, 0, 0, 0, 0, 0);
+        }
+        Object[] row = rows.getFirst();
+        int spanDays = 0;
+        if (row[4] != null) {
+            long seconds = now.getEpochSecond() - ((Number) row[4]).longValue();
+            spanDays = (int) Math.min(days, Math.max(1, (seconds + SECONDS_PER_DAY - 1) / SECONDS_PER_DAY));
+        }
+        return new ShopOrderStatsResponse(days, number(row[0]), number(row[1]), number(row[2]), number(row[3]),
+            spanDays);
+    }
+
+    private static long number(Object value) {
+        return value == null ? 0L : ((Number) value).longValue();
+    }
 
     @Override
     public List<DailyBreakdownResponse> getDailyBreakdown(UUID workspaceId, int days) {

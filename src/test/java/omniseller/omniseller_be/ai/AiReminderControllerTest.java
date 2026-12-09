@@ -2,7 +2,6 @@ package omniseller.omniseller_be.ai;
 
 import omniseller.omniseller_be.TestBase;
 import omniseller.omniseller_be.ai.service.AiProviderService;
-import omniseller.omniseller_be.ai.dto.ChatGptAnalysisResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

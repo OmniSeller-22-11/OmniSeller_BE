@@ -1,7 +1,11 @@
 package omniseller.omniseller_be.ai.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import omniseller.omniseller_be.ai.dto.request.AiInteractionRequest;
+import omniseller.omniseller_be.ai.dto.request.AiUserActionRequest;
 import omniseller.omniseller_be.ai.dto.response.AiInteractionResponse;
 import omniseller.omniseller_be.ai.service.AiInteractionService;
 import omniseller.omniseller_be.common.dto.ApiResponse;
@@ -11,7 +15,7 @@ import omniseller.omniseller_be.common.security.JwtClaims;
 import omniseller.omniseller_be.workspace.repository.MembershipRepository;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
+import java.io.IOException;
 import java.util.UUID;
 
 @RestController
@@ -19,11 +23,17 @@ public class AiInteractionController {
 
     private final AiInteractionService aiInteractionService;
     private final MembershipRepository membershipRepository;
+    private final AiStreamErrorMapper streamErrorMapper;
+    private final ObjectMapper objectMapper;
 
     public AiInteractionController(AiInteractionService aiInteractionService,
-                                    MembershipRepository membershipRepository) {
+                                    MembershipRepository membershipRepository,
+                                    AiStreamErrorMapper streamErrorMapper,
+                                    ObjectMapper objectMapper) {
         this.aiInteractionService = aiInteractionService;
         this.membershipRepository = membershipRepository;
+        this.streamErrorMapper = streamErrorMapper;
+        this.objectMapper = objectMapper;
     }
 
     @PostMapping("/api/workspaces/{workspaceId}/ai/ask")
@@ -31,11 +41,26 @@ public class AiInteractionController {
             @PathVariable UUID workspaceId,
             @CurrentUser JwtClaims claims,
             @Valid @RequestBody AiInteractionRequest request) {
-        UUID membershipId = membershipRepository
-            .findByWorkspaceIdAndUserId(workspaceId, claims.userId())
-            .orElseThrow()
-            .getId();
-        return ApiResponse.ok(aiInteractionService.askAi(workspaceId, membershipId, request));
+        return ApiResponse.ok(aiInteractionService.askAi(workspaceId, membershipId(workspaceId, claims), request));
+    }
+
+    @PostMapping("/api/workspaces/{workspaceId}/ai/ask/stream")
+    public void askAiStream(
+            @PathVariable UUID workspaceId,
+            @CurrentUser JwtClaims claims,
+            @Valid @RequestBody AiInteractionRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) throws IOException {
+        UUID membershipId = membershipId(workspaceId, claims);
+        AiSseWriter writer = new AiSseWriter(httpResponse, objectMapper);
+        writer.open();
+        try {
+            AiInteractionResponse response = aiInteractionService.askAi(workspaceId, membershipId, request,
+                writer::headline);
+            writer.event("answer", ApiResponse.ok(response));
+        } catch (RuntimeException e) {
+            writer.event("error", streamErrorMapper.toResponse(e, httpRequest.getRequestURI()));
+        }
     }
 
     @GetMapping("/api/memberships/{membershipId}/ai/history")
@@ -55,7 +80,14 @@ public class AiInteractionController {
     @PatchMapping("/api/ai/interactions/{id}/action")
     public ApiResponse<AiInteractionResponse> updateUserAction(
             @PathVariable UUID id,
-            @RequestBody Map<String, String> body) {
-        return ApiResponse.ok(aiInteractionService.updateUserAction(id, body.get("action")));
+            @Valid @RequestBody AiUserActionRequest request) {
+        return ApiResponse.ok(aiInteractionService.updateUserAction(id, request));
+    }
+
+    private UUID membershipId(UUID workspaceId, JwtClaims claims) {
+        return membershipRepository
+            .findByWorkspaceIdAndUserId(workspaceId, claims.userId())
+            .orElseThrow()
+            .getId();
     }
 }

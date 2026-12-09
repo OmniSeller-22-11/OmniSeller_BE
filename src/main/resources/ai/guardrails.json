@@ -1,0 +1,29 @@
+{
+  "headlineMaxLength": 120,
+  "maxReasons": 5,
+  "maxSuggestions": 3,
+  "maxFollowUps": 3,
+  "followUpMaxLength": 200,
+  "titleMaxLength": 120,
+  "smallIntegerLimit": 12,
+  "bannedPhrases": [
+    { "code": "banned.chinh-hang-100", "phrase": "chính hãng 100%" },
+    { "code": "banned.gia-re-nhat", "phrase": "giá rẻ nhất" },
+    { "code": "banned.tot-nhat-thi-truong", "phrase": "tốt nhất thị trường" },
+    { "code": "banned.chua-benh", "phrase": "chữa bệnh" },
+    { "code": "banned.tri-dut-diem", "phrase": "trị dứt điểm" },
+    { "code": "banned.cam-ket-hieu-qua", "phrase": "cam kết hiệu quả" },
+    { "code": "banned.vinh-vien-khong-doi-thu", "phrase": "vĩnh viễn không đối thủ" },
+    { "code": "banned.dinh-cao", "phrase": "đỉnh cao" },
+    { "code": "banned.triet-de", "phrase": "triệt để" }
+  ],
+  "promisePhrases": [
+    "chắc chắn tăng",
+    "chắc chắn sẽ",
+    "cam kết tăng",
+    "đảm bảo tăng",
+    "đảm bảo bán",
+    "100% hiệu quả",
+    "chắc chắn lãi"
+  ]
+}

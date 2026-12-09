@@ -1,14 +1,17 @@
 package omniseller.omniseller_be.ai.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import java.util.UUID;
 
 public record AiInteractionRequest(
     UUID productId,
     UUID shopId,
-    String contextLabel,
-    @NotBlank String selectedText,
-    @NotBlank String userQuestion
+    @Size(max = 200) String contextLabel,
+    @NotBlank @Size(max = 4000) String selectedText,
+    @NotBlank @Size(max = 1000) String userQuestion,
+    @Size(max = 20) String template,
+    @Size(max = 40) String screen
 ) {
 }
