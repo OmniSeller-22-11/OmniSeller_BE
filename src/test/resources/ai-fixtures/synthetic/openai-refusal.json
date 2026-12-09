@@ -1,0 +1,29 @@
+{
+  "provider": "openai",
+  "model": "synthetic",
+  "schema": "content_analysis",
+  "expect": "REFUSED",
+  "status": 200,
+  "input": {
+    "selectedText": "Mô tả sản phẩm",
+    "userQuestion": "Viết lại giúp tôi",
+    "channelName": null,
+    "productName": null
+  },
+  "response": {
+    "id": "chatcmpl-synthetic-openai-refusal",
+    "object": "chat.completion",
+    "model": "synthetic",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "refusal": "Không thể hỗ trợ yêu cầu này."
+        },
+        "finish_reason": "stop"
+      }
+    ]
+  }
+}

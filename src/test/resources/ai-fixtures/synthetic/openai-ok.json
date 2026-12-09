@@ -1,0 +1,29 @@
+{
+  "provider": "openai",
+  "model": "synthetic",
+  "schema": "content_analysis",
+  "expect": "OK",
+  "status": 200,
+  "input": {
+    "selectedText": "Bình giữ nhiệt inox 304 giữ nóng 12 giờ, dung tích 900ml, phù hợp dân văn phòng và học sinh mang đi học mỗi ngày",
+    "userQuestion": "Tiêu đề này ổn chưa?",
+    "channelName": null,
+    "productName": null
+  },
+  "response": {
+    "id": "chatcmpl-synthetic-openai-ok",
+    "object": "chat.completion",
+    "model": "synthetic",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"verdict\":\"needs_improvement\",\"riskLevel\":\"medium\",\"reason\":\"Tiêu đề dài và lặp ý, nên rút gọn để hiển thị đủ trên sàn.\",\"suggestion\":\"Bình giữ nhiệt inox 304 900ml giữ nóng 12 giờ\"}",
+          "refusal": null
+        },
+        "finish_reason": "stop"
+      }
+    ]
+  }
+}

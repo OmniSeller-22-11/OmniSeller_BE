@@ -1,0 +1,29 @@
+{
+  "provider": "ollama",
+  "model": "synthetic",
+  "schema": "content_analysis",
+  "expect": "OK",
+  "status": 200,
+  "input": {
+    "selectedText": "Bình giữ nhiệt inox 304 900ml",
+    "userQuestion": "Đoạn này đúng quy định chưa?",
+    "channelName": "TikTok Shop",
+    "productName": "Bình giữ nhiệt 900ml"
+  },
+  "response": {
+    "id": "chatcmpl-synthetic-ollama-ok",
+    "object": "chat.completion",
+    "model": "synthetic",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"verdict\":\"ok\",\"riskLevel\":\"low\",\"reason\":\"Nội dung không có từ ngữ cấm.\",\"suggestion\":null}"
+        },
+        "finish_reason": "stop"
+      }
+    ]
+  }
+}

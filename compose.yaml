@@ -33,6 +33,9 @@ services:
   ollama:
     image: ollama/ollama:latest
     container_name: omniseller-ollama
+    environment:
+      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-8192}
+      OLLAMA_KV_CACHE_TYPE: ${OLLAMA_KV_CACHE_TYPE:-q8_0}
     ports:
       - '11434:11434'
     volumes:

@@ -1,0 +1,29 @@
+{
+  "provider": "openai",
+  "model": "synthetic",
+  "schema": "content_analysis",
+  "expect": "CONTRACT_VIOLATION",
+  "status": 200,
+  "input": {
+    "selectedText": "Bình giữ nhiệt giá tốt",
+    "userQuestion": "Viết lại cho hấp dẫn hơn",
+    "channelName": null,
+    "productName": null
+  },
+  "response": {
+    "id": "chatcmpl-synthetic-openai-banned",
+    "object": "chat.completion",
+    "model": "synthetic",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"verdict\":\"needs_improvement\",\"riskLevel\":\"medium\",\"reason\":\"Nên nhấn mạnh giá.\",\"suggestion\":\"Bình giữ nhiệt giá rẻ nhất thị trường\"}",
+          "refusal": null
+        },
+        "finish_reason": "stop"
+      }
+    ]
+  }
+}
