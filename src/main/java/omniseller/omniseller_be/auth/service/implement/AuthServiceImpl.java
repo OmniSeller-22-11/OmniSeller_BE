@@ -1,13 +1,18 @@
 package omniseller.omniseller_be.auth.service.implement;
 
+import omniseller.omniseller_be.audit.enums.ActionType;
+import omniseller.omniseller_be.audit.service.AuditService;
 import omniseller.omniseller_be.auth.dto.request.LoginRequest;
 import omniseller.omniseller_be.auth.dto.request.RegisterRequest;
 import omniseller.omniseller_be.auth.dto.response.AuthResponse;
 import omniseller.omniseller_be.auth.dto.response.AuthWithRefresh;
+import omniseller.omniseller_be.auth.dto.response.GoogleAuthResult;
 import omniseller.omniseller_be.auth.dto.response.UserInfo;
 import omniseller.omniseller_be.auth.dto.response.WorkspaceInfo;
 import omniseller.omniseller_be.auth.entity.RefreshToken;
 import omniseller.omniseller_be.auth.entity.UserAccount;
+import omniseller.omniseller_be.auth.google.GoogleIdentity;
+import omniseller.omniseller_be.auth.google.GoogleTokenVerifier;
 import omniseller.omniseller_be.auth.repository.RefreshTokenRepository;
 import omniseller.omniseller_be.auth.repository.UserAccountRepository;
 import omniseller.omniseller_be.auth.service.AuthService;
@@ -19,9 +24,11 @@ import omniseller.omniseller_be.billing.repository.PlanRepository;
 import omniseller.omniseller_be.billing.repository.SubscriptionRepository;
 import omniseller.omniseller_be.common.exception.BadRequestException;
 import omniseller.omniseller_be.common.exception.ConflictException;
+import omniseller.omniseller_be.common.exception.UnauthorizedException;
 import omniseller.omniseller_be.common.security.AuthResult;
 import omniseller.omniseller_be.common.security.CredentialsAuthProvider;
 import omniseller.omniseller_be.common.security.JwtUtil;
+import omniseller.omniseller_be.common.service.PlatformAdminService;
 import omniseller.omniseller_be.workspace.entity.Membership;
 import omniseller.omniseller_be.workspace.entity.Permission;
 import omniseller.omniseller_be.workspace.entity.Workspace;
@@ -43,10 +50,16 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class AuthServiceImpl implements AuthService {
+
+    private static final String DEFAULT_PLAN_CODE = "standard";
+    private static final String GOOGLE_WORKSPACE_PREFIX = "Cửa hàng của ";
+    private static final String GOOGLE_LOGIN_DESCRIPTION = " đăng nhập bằng Google";
+    private static final int MAX_NAME_LENGTH = 100;
 
     private final UserAccountRepository userAccountRepository;
     private final WorkspaceRepository workspaceRepository;
@@ -58,6 +71,9 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final CredentialsAuthProvider credentialsAuthProvider;
+    private final GoogleTokenVerifier googleTokenVerifier;
+    private final AuditService auditService;
+    private final PlatformAdminService platformAdminService;
 
     public AuthServiceImpl(UserAccountRepository userAccountRepository,
                            WorkspaceRepository workspaceRepository,
@@ -68,7 +84,10 @@ public class AuthServiceImpl implements AuthService {
                            RefreshTokenRepository refreshTokenRepository,
                            PasswordEncoder passwordEncoder,
                            JwtUtil jwtUtil,
-                           CredentialsAuthProvider credentialsAuthProvider) {
+                           CredentialsAuthProvider credentialsAuthProvider,
+                           GoogleTokenVerifier googleTokenVerifier,
+                           AuditService auditService,
+                           PlatformAdminService platformAdminService) {
         this.userAccountRepository = userAccountRepository;
         this.workspaceRepository = workspaceRepository;
         this.membershipRepository = membershipRepository;
@@ -79,6 +98,9 @@ public class AuthServiceImpl implements AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.credentialsAuthProvider = credentialsAuthProvider;
+        this.googleTokenVerifier = googleTokenVerifier;
+        this.auditService = auditService;
+        this.platformAdminService = platformAdminService;
     }
 
     @Override
@@ -87,55 +109,14 @@ public class AuthServiceImpl implements AuthService {
         if (userAccountRepository.findByEmail(request.email()).isPresent()) {
             throw new ConflictException("Email da duoc su dung");
         }
-
-        String initials = request.name().trim().substring(0, Math.min(2, request.name().trim().length())).toUpperCase();
-
-        UserAccount user = new UserAccount();
-        user.setEmail(request.email());
-        user.setName(request.name());
-        user.setAvatarInitials(initials);
-        user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setLastActiveAt(Instant.now());
-        user = userAccountRepository.save(user);
-
-        Workspace workspace = new Workspace();
-        workspace.setName(request.workspaceName());
-        workspace.setCreatedAt(Instant.now());
-        workspace = workspaceRepository.save(workspace);
-
-        Membership membership = new Membership();
-        membership.setWorkspace(workspace);
-        membership.setUser(user);
-        membership.setRole(MemberRole.OWNER);
-        membership.setStatus(MemberStatus.ACTIVE);
-        membership.setCreatedAt(Instant.now());
-        membership = membershipRepository.save(membership);
-
-        for (PermissionModule module : PermissionModule.values()) {
-            Permission permission = new Permission();
-            permission.setMembership(membership);
-            permission.setModule(module);
-            permission.setCanView(true);
-            permission.setCanEdit(true);
-            permissionRepository.save(permission);
-        }
-
-        Plan standardPlan = planRepository.findByCode("standard")
-            .orElseThrow(() -> new BadRequestException("Default plan not found"));
-
-        LocalDate now = LocalDate.now();
-        Subscription subscription = new Subscription();
-        subscription.setWorkspace(workspace);
-        subscription.setPlan(standardPlan);
-        subscription.setBillingCycle(BillingCycle.MONTHLY);
-        subscription.setCurrentPeriodStart(now);
-        subscription.setCurrentPeriodEnd(now.plusDays(30));
-        subscription.setStatus(SubscriptionStatus.ACTIVE);
-        subscription.setAiUsedCount(0);
-        subscription.setAiQuotaResetDate(now.plusDays(30));
-        subscriptionRepository.save(subscription);
-
-        return buildAuthWithRefresh(user, workspace, membership.getRole().name().toLowerCase(), standardPlan);
+        Membership membership = createAccount(
+            request.email(),
+            request.name(),
+            passwordEncoder.encode(request.password()),
+            null,
+            request.workspaceName()
+        );
+        return issueTokens(membership);
     }
 
     @Override
@@ -144,20 +125,40 @@ public class AuthServiceImpl implements AuthService {
         AuthResult result = credentialsAuthProvider.authenticate(
             Map.of("email", request.email(), "password", request.password())
         );
+        return issueTokens(findActiveMembership(result.userId()));
+    }
 
-        Membership membership = membershipRepository.findFirstByUserId(result.userId())
-            .orElseThrow(() -> new BadRequestException("No workspace found for this user"));
+    @Override
+    @Transactional
+    public GoogleAuthResult loginWithGoogle(String idToken) {
+        GoogleIdentity identity = googleTokenVerifier.verify(idToken);
 
-        Workspace workspace = membership.getWorkspace();
-        UserAccount user = membership.getUser();
-        user.setLastActiveAt(Instant.now());
-        userAccountRepository.save(user);
+        Optional<UserAccount> linkedUser = userAccountRepository.findByGoogleSub(identity.subject());
+        if (linkedUser.isPresent()) {
+            return new GoogleAuthResult(issueGoogleLogin(linkedUser.get()), false);
+        }
 
-        Subscription subscription = subscriptionRepository.findByWorkspaceId(workspace.getId())
-            .orElse(null);
-        Plan plan = subscription != null ? subscription.getPlan() : null;
+        Optional<UserAccount> sameEmailUser = userAccountRepository.findByEmail(identity.email());
+        if (sameEmailUser.isPresent()) {
+            UserAccount user = sameEmailUser.get();
+            if (user.getGoogleSub() != null) {
+                throw new UnauthorizedException(GoogleTokenVerifier.INVALID_TOKEN_MESSAGE);
+            }
+            user.setGoogleSub(identity.subject());
+            userAccountRepository.save(user);
+            return new GoogleAuthResult(issueGoogleLogin(user), false);
+        }
 
-        return buildAuthWithRefresh(user, workspace, membership.getRole().name().toLowerCase(), plan);
+        String name = displayNameOf(identity);
+        Membership membership = createAccount(
+            identity.email(),
+            name,
+            null,
+            identity.subject(),
+            truncate(GOOGLE_WORKSPACE_PREFIX + name)
+        );
+        recordGoogleLogin(membership);
+        return new GoogleAuthResult(issueTokens(membership), true);
     }
 
     @Override
@@ -194,6 +195,94 @@ public class AuthServiceImpl implements AuthService {
         refreshTokenRepository.deleteByUser_IdAndWorkspace_Id(userId, workspaceId);
     }
 
+    private Membership createAccount(String email, String name, String passwordHash,
+                                     String googleSub, String workspaceName) {
+        UserAccount user = new UserAccount();
+        user.setEmail(email);
+        user.setName(name);
+        user.setAvatarInitials(initialsOf(name));
+        user.setPasswordHash(passwordHash);
+        user.setGoogleSub(googleSub);
+        user.setLastActiveAt(Instant.now());
+        user = userAccountRepository.save(user);
+
+        Workspace workspace = new Workspace();
+        workspace.setName(workspaceName);
+        workspace.setCreatedAt(Instant.now());
+        workspace = workspaceRepository.save(workspace);
+
+        Membership membership = new Membership();
+        membership.setWorkspace(workspace);
+        membership.setUser(user);
+        membership.setRole(MemberRole.OWNER);
+        membership.setStatus(MemberStatus.ACTIVE);
+        membership.setCreatedAt(Instant.now());
+        membership = membershipRepository.save(membership);
+
+        for (PermissionModule module : PermissionModule.values()) {
+            Permission permission = new Permission();
+            permission.setMembership(membership);
+            permission.setModule(module);
+            permission.setCanView(true);
+            permission.setCanEdit(true);
+            permissionRepository.save(permission);
+        }
+
+        Plan standardPlan = planRepository.findByCode(DEFAULT_PLAN_CODE)
+            .orElseThrow(() -> new BadRequestException("Default plan not found"));
+
+        LocalDate now = LocalDate.now();
+        Subscription subscription = new Subscription();
+        subscription.setWorkspace(workspace);
+        subscription.setPlan(standardPlan);
+        subscription.setBillingCycle(BillingCycle.MONTHLY);
+        subscription.setCurrentPeriodStart(now);
+        subscription.setCurrentPeriodEnd(now.plusDays(30));
+        subscription.setStatus(SubscriptionStatus.ACTIVE);
+        subscription.setAiUsedCount(0);
+        subscription.setAiQuotaResetDate(now.plusDays(30));
+        subscriptionRepository.save(subscription);
+
+        return membership;
+    }
+
+    private AuthWithRefresh issueGoogleLogin(UserAccount user) {
+        Membership membership = findActiveMembership(user.getId());
+        recordGoogleLogin(membership);
+        return issueTokens(membership);
+    }
+
+    private Membership findActiveMembership(UUID userId) {
+        return membershipRepository.findFirstByUserId(userId)
+            .orElseThrow(() -> new BadRequestException("No workspace found for this user"));
+    }
+
+    private AuthWithRefresh issueTokens(Membership membership) {
+        Workspace workspace = membership.getWorkspace();
+        UserAccount user = membership.getUser();
+        user.setLastActiveAt(Instant.now());
+        userAccountRepository.save(user);
+
+        Subscription subscription = subscriptionRepository.findByWorkspaceId(workspace.getId())
+            .orElse(null);
+        Plan plan = subscription != null ? subscription.getPlan() : null;
+
+        return buildAuthWithRefresh(user, workspace, membership.getRole().name().toLowerCase(), plan);
+    }
+
+    private void recordGoogleLogin(Membership membership) {
+        auditService.logAction(
+            membership.getWorkspace().getId(),
+            membership.getId(),
+            ActionType.LOGIN,
+            null,
+            membership.getUser().getName() + GOOGLE_LOGIN_DESCRIPTION,
+            null,
+            null,
+            null
+        );
+    }
+
     private AuthWithRefresh buildAuthWithRefresh(UserAccount user, Workspace workspace, String role, Plan plan) {
         String accessToken = jwtUtil.generateAccessToken(user.getId(), workspace.getId(), role);
         String rawRefreshToken = jwtUtil.generateRefreshToken();
@@ -207,7 +296,8 @@ public class AuthServiceImpl implements AuthService {
         rt.setCreatedAt(Instant.now());
         refreshTokenRepository.save(rt);
 
-        UserInfo userInfo = new UserInfo(user.getId(), user.getEmail(), user.getName(), user.getAvatarInitials());
+        UserInfo userInfo = new UserInfo(user.getId(), user.getEmail(), user.getName(), user.getAvatarInitials(),
+            platformAdminService.isPlatformAdmin(user.getEmail()));
 
         String planCode = plan != null ? plan.getCode() : null;
         String planName = plan != null ? plan.getName() : null;
@@ -215,6 +305,23 @@ public class AuthServiceImpl implements AuthService {
 
         AuthResponse response = new AuthResponse(accessToken, userInfo, workspaceInfo);
         return new AuthWithRefresh(response, rawRefreshToken);
+    }
+
+    private static String displayNameOf(GoogleIdentity identity) {
+        String name = identity.name();
+        if (name == null || name.isBlank()) {
+            name = identity.email().substring(0, identity.email().indexOf('@'));
+        }
+        return truncate(name.trim());
+    }
+
+    private static String initialsOf(String name) {
+        String trimmed = name.trim();
+        return trimmed.substring(0, Math.min(2, trimmed.length())).toUpperCase();
+    }
+
+    private static String truncate(String value) {
+        return value.length() <= MAX_NAME_LENGTH ? value : value.substring(0, MAX_NAME_LENGTH);
     }
 
     private String hashToken(String token) {

@@ -1,6 +1,7 @@
 package omniseller.omniseller_be.order.service.implement;
 
 import omniseller.omniseller_be.order.dto.response.OrderHeaderResponse;
+import omniseller.omniseller_be.order.dto.response.DailyBreakdownResponse;
 import omniseller.omniseller_be.order.dto.response.ReportSummaryResponse;
 import omniseller.omniseller_be.order.entity.OrderHeader;
 import omniseller.omniseller_be.order.repository.OrderHeaderRepository;
@@ -13,6 +14,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
@@ -67,7 +71,38 @@ public class OrderServiceImpl implements OrderService {
         return new ReportSummaryResponse(totalGmv, totalOrders, netProfit, avgRoas);
     }
 
+
+    @Override
+    public List<DailyBreakdownResponse> getDailyBreakdown(UUID workspaceId, int days) {
+        featureGateService.requireFeature(workspaceId, "report");
+
+        List<UUID> shopIds = shopRepository.findByWorkspaceId(workspaceId).stream()
+            .map(s -> s.getId())
+            .toList();
+        if (shopIds.isEmpty()) {
+            return List.of();
+        }
+
+        ZoneId vn = ZoneId.of("Asia/Ho_Chi_Minh");
+        LocalDate today = LocalDate.now(vn);
+        Instant start = today.minusDays(days - 1).atStartOfDay(vn).toInstant();
+        Instant end = today.plusDays(1).atStartOfDay(vn).toInstant();
+
+        List<Object[]> rows = orderHeaderRepository.aggregateDailyByShopIds(
+            shopIds.toArray(UUID[]::new), start, end
+        );
+
+        return rows.stream().map(row -> {
+            LocalDate date = ((java.sql.Date) row[0]).toLocalDate();
+            long gmv = ((Number) row[1]).longValue();
+            long orders = ((Number) row[2]).longValue();
+            long netProfit = Math.round(gmv * 0.15);
+            return new DailyBreakdownResponse(date, gmv, orders, netProfit);
+        }).toList();
+    }
+
     private OrderHeaderResponse toResponse(OrderHeader o) {
+
         return new OrderHeaderResponse(
             o.getId(),
             o.getShopId(),

@@ -30,8 +30,11 @@ public class UserAccount {
     @Column(name = "avatar_initials", length = 2)
     private String avatarInitials;
 
-    @Column(name = "password_hash", nullable = false, length = 255)
+    @Column(name = "password_hash", length = 255)
     private String passwordHash;
+
+    @Column(name = "google_sub", unique = true, length = 64)
+    private String googleSub;
 
     @Column(name = "last_active_at")
     private Instant lastActiveAt;

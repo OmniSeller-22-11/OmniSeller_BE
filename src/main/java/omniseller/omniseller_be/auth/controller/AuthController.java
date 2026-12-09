@@ -4,10 +4,12 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import omniseller.omniseller_be.auth.dto.request.GoogleLoginRequest;
 import omniseller.omniseller_be.auth.dto.request.LoginRequest;
 import omniseller.omniseller_be.auth.dto.request.RegisterRequest;
 import omniseller.omniseller_be.auth.dto.response.AuthResponse;
 import omniseller.omniseller_be.auth.dto.response.AuthWithRefresh;
+import omniseller.omniseller_be.auth.dto.response.GoogleAuthResult;
 import omniseller.omniseller_be.auth.service.AuthService;
 import omniseller.omniseller_be.common.dto.ApiResponse;
 import omniseller.omniseller_be.common.security.CurrentUser;
@@ -51,6 +53,18 @@ public class AuthController {
         AuthWithRefresh result = authService.login(request);
         addRefreshCookie(servletResponse, result.rawRefreshToken());
         return ResponseEntity.ok(ApiResponse.ok(result.response()));
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<ApiResponse<AuthResponse>> loginWithGoogle(
+            @Valid @RequestBody GoogleLoginRequest request,
+            HttpServletResponse servletResponse) {
+        GoogleAuthResult result = authService.loginWithGoogle(request.credential());
+        addRefreshCookie(servletResponse, result.auth().rawRefreshToken());
+        if (result.newUser()) {
+            return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.created(result.auth().response()));
+        }
+        return ResponseEntity.ok(ApiResponse.ok(result.auth().response()));
     }
 
     @PostMapping("/refresh")
