@@ -1,0 +1,59 @@
+{
+  "headerScanRows": 15,
+  "descriptionScanRows": 5,
+  "datePatterns": [
+    "yyyy-M-d H:mm:ss",
+    "yyyy-M-d H:mm",
+    "yyyy-M-d'T'H:mm:ss",
+    "yyyy/M/d H:mm:ss",
+    "yyyy/M/d H:mm",
+    "d/M/yyyy H:mm:ss",
+    "d/M/yyyy H:mm",
+    "d/M/yyyy h:mm:ss a",
+    "d/M/yyyy h:mm a",
+    "d-M-yyyy H:mm:ss",
+    "d-M-yyyy H:mm",
+    "yyyy-M-d",
+    "yyyy/M/d",
+    "d/M/yyyy",
+    "d-M-yyyy"
+  ],
+  "reports": {
+    "orders": {
+      "fields": {
+        "orderId": { "required": true, "aliases": ["Mã đơn hàng", "Order ID", "Mã đơn"] },
+        "orderedAt": { "required": true, "aliases": ["Ngày đặt hàng", "Thời gian đặt hàng", "Created Time", "Order Created Time", "Order create time"] },
+        "status": { "required": true, "aliases": ["Trạng Thái Đơn Hàng", "Order Status", "Order Substatus", "Trạng thái"] },
+        "sku": { "required": false, "aliases": ["SKU phân loại hàng", "Seller SKU", "SKU phân loại"] },
+        "parentSku": { "required": false, "aliases": ["SKU sản phẩm", "Parent SKU", "SKU"] },
+        "itemId": { "required": false, "aliases": ["Mã sản phẩm", "Product ID", "ID sản phẩm"] },
+        "productName": { "required": false, "aliases": ["Tên sản phẩm", "Product Name"] },
+        "variantName": { "required": false, "aliases": ["Tên phân loại hàng", "Variation", "Tên phân loại"] },
+        "quantity": { "required": true, "aliases": ["Số lượng", "Quantity"] },
+        "unitPrice": { "required": false, "aliases": ["Giá ưu đãi", "Giá bán", "Unit Price", "SKU Unit Price After Discount"] },
+        "lineSubtotal": { "required": false, "aliases": ["Tổng giá bán (sản phẩm)", "SKU Subtotal After Discount", "Thành tiền"] }
+      },
+      "statuses": {
+        "cancelled": ["da huy", "huy", "cancel", "canceled", "cancelled", "cancellation", "tra hang", "hoan tien", "return", "returned", "refund", "refunded", "that bai", "failed delivery"],
+        "completed": ["hoan thanh", "da giao", "da nhan", "completed", "delivered"],
+        "shipping": ["dang giao", "dang van chuyen", "shipped", "in transit", "shipping"],
+        "packing": ["cho lay hang", "cho dong goi", "cho giao hang", "dang xu ly", "awaiting shipment", "awaiting collection", "to ship", "ready to ship", "processing"],
+        "pending": ["cho xac nhan", "cho thanh toan", "chua thanh toan", "unpaid", "pending", "on hold"]
+      }
+    },
+    "products": {
+      "fields": {
+        "itemId": { "required": false, "aliases": ["Mã sản phẩm", "Product ID", "ID sản phẩm"] },
+        "variantId": { "required": false, "aliases": ["Mã phân loại", "SKU ID", "ID phân loại"] },
+        "sku": { "required": false, "aliases": ["SKU phân loại hàng", "SKU phân loại", "Seller SKU", "SKU"] },
+        "parentSku": { "required": false, "aliases": ["SKU sản phẩm", "Parent SKU", "SKU cha"] },
+        "name": { "required": true, "aliases": ["Tên sản phẩm", "Product Name"] },
+        "variantName": { "required": false, "aliases": ["Tên phân loại", "Tên phân loại hàng", "Variation", "Variation Value"] },
+        "price": { "required": true, "aliases": ["Giá", "Giá bán", "Price", "Retail Price", "Giá ưu đãi"] },
+        "stock": { "required": false, "aliases": ["Kho hàng", "Tồn kho", "Số lượng", "Available Stock", "Stock", "Quantity"] },
+        "category": { "required": false, "aliases": ["Ngành hàng", "Category"] }
+      },
+      "statuses": {}
+    }
+  }
+}

@@ -8,15 +8,10 @@ import omniseller.omniseller_be.common.exception.NotFoundException;
 import omniseller.omniseller_be.shop.dto.request.ShopRequest;
 import omniseller.omniseller_be.shop.dto.response.ShopPricingProfile;
 import omniseller.omniseller_be.shop.dto.response.ShopResponse;
-import omniseller.omniseller_be.shop.dto.response.SyncJobResponse;
 import omniseller.omniseller_be.shop.entity.Shop;
-import omniseller.omniseller_be.shop.entity.SyncJob;
 import omniseller.omniseller_be.shop.enums.Channel;
 import omniseller.omniseller_be.shop.enums.ConnectionStatus;
-import omniseller.omniseller_be.shop.enums.SyncJobStatus;
-import omniseller.omniseller_be.shop.enums.SyncJobType;
 import omniseller.omniseller_be.shop.repository.ShopRepository;
-import omniseller.omniseller_be.shop.repository.SyncJobRepository;
 import omniseller.omniseller_be.shop.service.ShopService;
 import omniseller.omniseller_be.workspace.entity.Workspace;
 import omniseller.omniseller_be.workspace.repository.WorkspaceRepository;
@@ -32,16 +27,13 @@ import java.util.UUID;
 public class ShopServiceImpl implements ShopService {
 
     private final ShopRepository shopRepository;
-    private final SyncJobRepository syncJobRepository;
     private final SubscriptionRepository subscriptionRepository;
     private final WorkspaceRepository workspaceRepository;
 
     public ShopServiceImpl(ShopRepository shopRepository,
-                           SyncJobRepository syncJobRepository,
                            SubscriptionRepository subscriptionRepository,
                            WorkspaceRepository workspaceRepository) {
         this.shopRepository = shopRepository;
-        this.syncJobRepository = syncJobRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.workspaceRepository = workspaceRepository;
     }
@@ -89,24 +81,6 @@ public class ShopServiceImpl implements ShopService {
     }
 
     @Override
-    public SyncJobResponse triggerSync(UUID workspaceId, UUID shopId) {
-        Shop shop = findShop(workspaceId, shopId);
-        shop.setConnectionStatus(ConnectionStatus.SYNCING);
-        shopRepository.save(shop);
-
-        SyncJob job = new SyncJob();
-        job.setShop(shop);
-        job.setJobType(SyncJobType.FULL);
-        job.setStatus(SyncJobStatus.RUNNING);
-        job.setTotalItems(shop.getProductCount());
-        job.setProcessedItems(0);
-        job.setStartedAt(Instant.now());
-        job = syncJobRepository.save(job);
-
-        return toSyncJobResponse(job);
-    }
-
-    @Override
     public ShopResponse reconnectShop(UUID workspaceId, UUID shopId) {
         Shop shop = findShop(workspaceId, shopId);
         shop.setConnectionStatus(ConnectionStatus.CONNECTED);
@@ -133,18 +107,6 @@ public class ShopServiceImpl implements ShopService {
             shop.getConnectionStatus().name().toLowerCase(),
             shop.getLastSyncedAt(),
             shop.getProductCount()
-        );
-    }
-
-    private SyncJobResponse toSyncJobResponse(SyncJob job) {
-        return new SyncJobResponse(
-            job.getId(),
-            job.getJobType().name().toLowerCase(),
-            job.getStatus().name().toLowerCase(),
-            job.getTotalItems() != null ? job.getTotalItems() : 0,
-            job.getProcessedItems() != null ? job.getProcessedItems() : 0,
-            job.getStartedAt(),
-            job.getFinishedAt()
         );
     }
 

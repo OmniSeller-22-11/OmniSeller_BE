@@ -108,8 +108,7 @@ public class ProductServiceImpl implements ProductService {
         product.setImages(request.images() != null ? request.images() : List.of());
         product.setTags(request.tags() != null ? request.tags() : List.of());
         product.setStatus(ProductStatus.ACTIVE);
-        product.setStockStatus(request.stock() <= 0 ? StockStatus.OUT :
-            request.stock() < 10 ? StockStatus.LOW : StockStatus.SAFE);
+        product.setStockStatus(StockStatus.forQuantity(request.stock()));
     }
 
     private ProductResponse toResponse(Product p) {
