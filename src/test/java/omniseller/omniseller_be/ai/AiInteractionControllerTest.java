@@ -3,12 +3,14 @@ package omniseller.omniseller_be.ai;
 import omniseller.omniseller_be.TestBase;
 import omniseller.omniseller_be.ai.service.AiProviderService;
 import omniseller.omniseller_be.ai.dto.ChatGptAnalysisResult;
+import omniseller.omniseller_be.ai.exception.AiProviderException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -73,6 +75,24 @@ class AiInteractionControllerTest extends TestBase {
     }
 
     @Test
+    void askAi_providerUnavailable_returns503AndRefundsQuota() throws Exception {
+        when(aiProviderService.analyzeContent(any(), any(), any(), any()))
+            .thenThrow(new AiProviderException(AiProviderException.Reason.TRANSPORT, "connection refused"));
+        int usedBefore = aiUsedCount();
+
+        mockMvc.perform(post("/api/workspaces/" + auth.workspaceId() + "/ai/ask")
+                .header("Authorization", "Bearer " + auth.accessToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"selectedText":"Test text","userQuestion":"Test question","contextLabel":"Test"}
+                    """))
+            .andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.message").value("Chưa kiểm tra được lúc này, vui lòng thử lại sau"));
+
+        assertEquals(usedBefore, aiUsedCount());
+    }
+
+    @Test
     void getHistory_returns200_paginated() throws Exception {
         when(aiProviderService.analyzeContent(any(), any(), any(), any()))
             .thenReturn(new ChatGptAnalysisResult("ok", "low", "OK", null));
@@ -123,5 +143,13 @@ class AiInteractionControllerTest extends TestBase {
                     """))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.userAction").value("applied"));
+    }
+
+    private int aiUsedCount() throws Exception {
+        var result = mockMvc.perform(get("/api/workspaces/" + auth.workspaceId() + "/subscription")
+                .header("Authorization", "Bearer " + auth.accessToken()))
+            .andExpect(status().isOk())
+            .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).path("data").path("aiUsedCount").asInt();
     }
 }

@@ -26,10 +26,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
-@Transactional
 public class AiInteractionServiceImpl implements AiInteractionService {
 
     private final AiInteractionRepository aiInteractionRepository;
@@ -58,45 +58,51 @@ public class AiInteractionServiceImpl implements AiInteractionService {
 
     @Override
     public AiInteractionResponse askAi(UUID workspaceId, UUID membershipId, AiInteractionRequest request) {
-        featureGateService.consumeAiQuota(workspaceId);
-
         Membership membership = membershipRepository.findById(membershipId)
             .orElseThrow(() -> new NotFoundException("Membership not found"));
-
-        AiInteraction entity = mapper.toEntity(request);
-        entity.setMembership(membership);
-        entity.setCreatedAt(Instant.now());
-
-        if (request.productId() != null) {
-            Product product = productRepository.findByIdAndWorkspaceId(request.productId(), workspaceId)
+        Product product = request.productId() == null ? null
+            : productRepository.findByIdAndWorkspaceId(request.productId(), workspaceId)
                 .orElseThrow(() -> new NotFoundException("Product not found"));
-            entity.setProduct(product);
-        }
-        if (request.shopId() != null) {
-            Shop shop = shopRepository.findByIdAndWorkspaceId(request.shopId(), workspaceId)
+        Shop shop = request.shopId() == null ? null
+            : shopRepository.findByIdAndWorkspaceId(request.shopId(), workspaceId)
                 .orElseThrow(() -> new NotFoundException("Shop not found"));
-            entity.setShop(shop);
-        }
 
-        String channelName = entity.getShop() != null ? entity.getShop().getShopName() : null;
-        String productName = entity.getProduct() != null ? entity.getProduct().getName() : null;
-
+        featureGateService.consumeAiQuota(workspaceId);
         try {
             ChatGptAnalysisResult result = aiProviderService.analyzeContent(
-                request.selectedText(), request.userQuestion(), channelName, productName);
-
-            entity.setVerdict(AiVerdict.valueOf(result.verdict().toUpperCase()));
-            entity.setRiskLevel(RiskLevel.valueOf(result.riskLevel().toUpperCase()));
-            entity.setAiReason(result.reason());
-            entity.setAiSuggestion(result.suggestion());
-        } catch (Exception e) {
-            // Rollback quota on AI failure — re-save subscription with decremented count
-            // FeatureGateService already incremented, so we need to undo
-            // For simplicity, we don't save the entity and throw
-            throw new RuntimeException("Chưa kiểm tra được lúc này", e);
+                request.selectedText(),
+                request.userQuestion(),
+                shop != null ? shop.getShopName() : null,
+                product != null ? product.getName() : null);
+            AiInteraction saved = aiInteractionRepository.save(
+                buildInteraction(request, membership, product, shop, result));
+            return mapper.toResponse(saved);
+        } catch (RuntimeException e) {
+            refundQuota(workspaceId, e);
+            throw e;
         }
+    }
 
-        return mapper.toResponse(aiInteractionRepository.save(entity));
+    private AiInteraction buildInteraction(AiInteractionRequest request, Membership membership,
+                                           Product product, Shop shop, ChatGptAnalysisResult result) {
+        AiInteraction entity = mapper.toEntity(request);
+        entity.setMembership(membership);
+        entity.setProduct(product);
+        entity.setShop(shop);
+        entity.setCreatedAt(Instant.now());
+        entity.setVerdict(AiVerdict.valueOf(result.verdict().toUpperCase(Locale.ROOT)));
+        entity.setRiskLevel(RiskLevel.valueOf(result.riskLevel().toUpperCase(Locale.ROOT)));
+        entity.setAiReason(result.reason());
+        entity.setAiSuggestion(result.suggestion());
+        return entity;
+    }
+
+    private void refundQuota(UUID workspaceId, RuntimeException cause) {
+        try {
+            featureGateService.refundAiQuota(workspaceId);
+        } catch (RuntimeException refundFailure) {
+            cause.addSuppressed(refundFailure);
+        }
     }
 
     @Override
@@ -129,6 +135,7 @@ public class AiInteractionServiceImpl implements AiInteractionService {
     }
 
     @Override
+    @Transactional
     public AiInteractionResponse updateUserAction(UUID id, String userAction) {
         AiInteraction entity = aiInteractionRepository.findById(id)
             .orElseThrow(() -> new NotFoundException("AI interaction not found"));
