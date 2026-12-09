@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.content.controller;
 
+import omniseller.omniseller_be.common.security.RequiresFeature;
 import jakarta.validation.Valid;
 import omniseller.omniseller_be.common.dto.ApiResponse;
 import omniseller.omniseller_be.content.dto.request.ContentCheckRequest;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
+@RequiresFeature("content_check")
 @RequestMapping("/api/workspaces/{workspaceId}/content-checks")
 public class ContentCheckController {
 

@@ -5,8 +5,10 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import omniseller.omniseller_be.shop.enums.BusinessEntity;
 import omniseller.omniseller_be.shop.enums.Channel;
 import omniseller.omniseller_be.shop.enums.ConnectionStatus;
+import omniseller.omniseller_be.shop.enums.ShopType;
 import omniseller.omniseller_be.workspace.entity.Workspace;
 
 import java.time.Instant;
@@ -54,4 +56,10 @@ public class Shop {
 
     @Column(name = "product_count", nullable = false)
     private Integer productCount;
+
+    @Column(name = "shop_type", nullable = false, length = 8)
+    private ShopType shopType = ShopType.NORMAL;
+
+    @Column(name = "business_entity", nullable = false, length = 12)
+    private BusinessEntity businessEntity = BusinessEntity.HOUSEHOLD;
 }

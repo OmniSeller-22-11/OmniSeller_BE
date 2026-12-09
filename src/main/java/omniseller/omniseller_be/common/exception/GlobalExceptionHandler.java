@@ -3,6 +3,7 @@ package omniseller.omniseller_be.common.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import omniseller.omniseller_be.common.dto.ApiResponse;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -12,6 +13,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
@@ -57,6 +61,22 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleQuotaExceeded(QuotaExceededException ex, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
             .body(ApiResponse.error(429, "Quota Exceeded", ex.getMessage(), request.getRequestURI()));
+    }
+
+    @ExceptionHandler(FeatureLockedException.class)
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleFeatureLocked(FeatureLockedException ex, HttpServletRequest request) {
+        Map<String, String> data = new LinkedHashMap<>();
+        data.put("feature", ex.getFeature());
+        data.put("requiredPlan", ex.getRequiredPlan());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+            .body(new ApiResponse<>(false, 403, data, ex.getMessage(), "FEATURE_LOCKED", Instant.now(), request.getRequestURI()));
+    }
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleRateLimit(RateLimitExceededException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+            .body(ApiResponse.error(429, "RATE_LIMITED", ex.getMessage(), request.getRequestURI()));
     }
 
     @ExceptionHandler(ServiceUnavailableException.class)

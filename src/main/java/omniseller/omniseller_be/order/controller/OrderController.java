@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.order.controller;
 
+import omniseller.omniseller_be.common.security.RequiresFeature;
 import omniseller.omniseller_be.common.dto.ApiResponse;
 import omniseller.omniseller_be.order.dto.response.OrderHeaderResponse;
 import omniseller.omniseller_be.order.dto.response.DailyBreakdownResponse;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
+@RequiresFeature("report")
 @RequestMapping("/api/workspaces/{workspaceId}/orders")
 public class OrderController {
 

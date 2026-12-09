@@ -1,6 +1,7 @@
 package omniseller.omniseller_be.shop.service;
 
 import omniseller.omniseller_be.shop.dto.request.ShopRequest;
+import omniseller.omniseller_be.shop.dto.response.ShopPricingProfile;
 import omniseller.omniseller_be.shop.dto.response.ShopResponse;
 import omniseller.omniseller_be.shop.dto.response.SyncJobResponse;
 
@@ -18,4 +19,6 @@ public interface ShopService {
     SyncJobResponse triggerSync(UUID workspaceId, UUID shopId);
 
     ShopResponse reconnectShop(UUID workspaceId, UUID shopId);
+
+    ShopPricingProfile getPricingProfile(UUID workspaceId, UUID shopId);
 }

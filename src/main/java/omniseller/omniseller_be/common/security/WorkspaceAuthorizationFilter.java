@@ -8,7 +8,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import omniseller.omniseller_be.ai.repository.AiInteractionRepository;
 import omniseller.omniseller_be.ai.repository.AiReminderRepository;
 import omniseller.omniseller_be.common.dto.ApiResponse;
-import omniseller.omniseller_be.common.service.FeatureGateService;
 import omniseller.omniseller_be.workspace.entity.Membership;
 import omniseller.omniseller_be.workspace.enums.MemberRole;
 import omniseller.omniseller_be.workspace.enums.MemberStatus;
@@ -31,20 +30,17 @@ public class WorkspaceAuthorizationFilter extends OncePerRequestFilter {
     private final PermissionRepository permissionRepository;
     private final AiInteractionRepository aiInteractionRepository;
     private final AiReminderRepository aiReminderRepository;
-    private final FeatureGateService featureGateService;
     private final ObjectMapper objectMapper;
 
     public WorkspaceAuthorizationFilter(MembershipRepository membershipRepository,
                                         PermissionRepository permissionRepository,
                                         AiInteractionRepository aiInteractionRepository,
                                         AiReminderRepository aiReminderRepository,
-                                        FeatureGateService featureGateService,
                                         ObjectMapper objectMapper) {
         this.membershipRepository = membershipRepository;
         this.permissionRepository = permissionRepository;
         this.aiInteractionRepository = aiInteractionRepository;
         this.aiReminderRepository = aiReminderRepository;
-        this.featureGateService = featureGateService;
         this.objectMapper = objectMapper;
     }
 
@@ -116,10 +112,6 @@ public class WorkspaceAuthorizationFilter extends OncePerRequestFilter {
             .filter(value -> value.getStatus() == MemberStatus.ACTIVE)
             .orElse(null);
         if (membership == null) {
-            return deny(response);
-        }
-        String featureCode = featureFor(path[4]);
-        if (featureCode != null && !featureGateService.hasFeature(workspaceId, featureCode)) {
             return deny(response);
         }
         if (membership.getRole() == MemberRole.OWNER) {
@@ -207,18 +199,6 @@ public class WorkspaceAuthorizationFilter extends OncePerRequestFilter {
             case "ai" -> PermissionModule.TASK_AI;
             case "members", "subscription", "audit-log" -> PermissionModule.SETTINGS;
             default -> PermissionModule.PRODUCT;
-        };
-    }
-
-    private String featureFor(String route) {
-        return switch (route) {
-            case "products" -> "product";
-            case "cost-profiles" -> "pricing";
-            case "ad-campaigns" -> "ads";
-            case "promotions" -> "promotion";
-            case "content-checks" -> "content_check";
-            case "orders" -> "report";
-            default -> null;
         };
     }
 

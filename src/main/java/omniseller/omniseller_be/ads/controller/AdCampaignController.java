@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.ads.controller;
 
+import omniseller.omniseller_be.common.security.RequiresFeature;
 import jakarta.validation.Valid;
 import omniseller.omniseller_be.ads.dto.request.AdCampaignRequest;
 import omniseller.omniseller_be.ads.dto.response.AdCampaignResponse;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
+@RequiresFeature("ads")
 @RequestMapping("/api/workspaces/{workspaceId}/ad-campaigns")
 public class AdCampaignController {
 

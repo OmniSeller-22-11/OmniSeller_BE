@@ -6,6 +6,7 @@ import omniseller.omniseller_be.common.exception.BadRequestException;
 import omniseller.omniseller_be.common.exception.ForbiddenException;
 import omniseller.omniseller_be.common.exception.NotFoundException;
 import omniseller.omniseller_be.shop.dto.request.ShopRequest;
+import omniseller.omniseller_be.shop.dto.response.ShopPricingProfile;
 import omniseller.omniseller_be.shop.dto.response.ShopResponse;
 import omniseller.omniseller_be.shop.dto.response.SyncJobResponse;
 import omniseller.omniseller_be.shop.entity.Shop;
@@ -145,5 +146,13 @@ public class ShopServiceImpl implements ShopService {
             job.getStartedAt(),
             job.getFinishedAt()
         );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ShopPricingProfile getPricingProfile(UUID workspaceId, UUID shopId) {
+        Shop shop = shopRepository.findByIdAndWorkspaceId(shopId, workspaceId)
+            .orElseThrow(() -> new NotFoundException("Shop not found"));
+        return new ShopPricingProfile(shop.getId(), shop.getChannel(), shop.getShopType(), shop.getBusinessEntity());
     }
 }

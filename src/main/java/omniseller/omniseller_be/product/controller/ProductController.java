@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.product.controller;
 
+import omniseller.omniseller_be.common.security.RequiresFeature;
 import jakarta.validation.Valid;
 import omniseller.omniseller_be.common.dto.ApiResponse;
 import omniseller.omniseller_be.product.dto.request.ProductRequest;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 @RestController
+@RequiresFeature("product")
 @RequestMapping("/api/workspaces/{workspaceId}/products")
 public class ProductController {
 
