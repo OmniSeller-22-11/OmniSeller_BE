@@ -11,6 +11,8 @@ import java.util.UUID;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PostMapping;
 import omniseller.omniseller_be.ai.dto.request.SnoozeReminderRequest;
+import omniseller.omniseller_be.ai.dto.response.HealthReportResponse;
+import omniseller.omniseller_be.ai.service.HealthReportService;
 import jakarta.validation.Valid;
 
 @RestController
@@ -18,9 +20,11 @@ import jakarta.validation.Valid;
 public class AiReminderController {
 
     private final AiReminderService aiReminderService;
+    private final HealthReportService healthReportService;
 
-    public AiReminderController(AiReminderService aiReminderService) {
+    public AiReminderController(AiReminderService aiReminderService, HealthReportService healthReportService) {
         this.aiReminderService = aiReminderService;
+        this.healthReportService = healthReportService;
     }
 
     @GetMapping("/api/workspaces/{workspaceId}/ai/reminders")
@@ -32,6 +36,11 @@ public class AiReminderController {
     public ApiResponse<Void> dismissReminder(@PathVariable UUID id) {
         aiReminderService.dismissReminder(id);
         return ApiResponse.ok(null);
+    }
+
+    @GetMapping("/api/workspaces/{workspaceId}/ai/health-report")
+    public ApiResponse<HealthReportResponse> healthReport(@PathVariable UUID workspaceId) {
+        return ApiResponse.ok(healthReportService.build(workspaceId));
     }
 
     @PostMapping("/api/workspaces/{workspaceId}/ai/reminders/scan")

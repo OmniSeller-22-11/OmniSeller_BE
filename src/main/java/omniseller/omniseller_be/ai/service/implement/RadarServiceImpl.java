@@ -8,6 +8,7 @@ import omniseller.omniseller_be.ai.enums.ReminderType;
 import omniseller.omniseller_be.ai.radar.RadarContext;
 import omniseller.omniseller_be.ai.radar.RadarDetector;
 import omniseller.omniseller_be.ai.radar.RadarEvidence;
+import omniseller.omniseller_be.ai.radar.RadarPreview;
 import omniseller.omniseller_be.ai.radar.RadarSignal;
 import omniseller.omniseller_be.ai.repository.AiReminderRepository;
 import omniseller.omniseller_be.ai.service.RadarService;
@@ -96,31 +97,45 @@ public class RadarServiceImpl implements RadarService {
         }
         return WorkspaceAccessHolder.asSystem(() -> {
             Instant now = clock.instant();
-            RadarContext context = context(workspaceId, now);
-            Set<ReminderType> failed = EnumSet.noneOf(ReminderType.class);
-            List<RadarSignal> signals = new ArrayList<>();
-            for (RadarDetector detector : detectors) {
-                if (!featureGateService.hasFeature(workspaceId, detector.feature())) {
-                    continue;
-                }
-                try {
-                    signals.addAll(detector.detect(context));
-                } catch (RuntimeException e) {
-                    failed.add(detector.type());
-                    log.warn("Radar detector {} failed for workspace {}: {}", detector.type(), workspaceId,
-                        e.getMessage());
-                }
-            }
-            return reconcile(workspaceId, merge(signals), failed, now);
+            RadarPreview found = run(workspaceId, EnumSet.allOf(ReminderType.class), context(workspaceId, now, false));
+            return reconcile(workspaceId, merge(found.signals()), found.failed(), now);
         });
     }
 
-    private RadarContext context(UUID workspaceId, Instant now) {
+    @Override
+    @Transactional(readOnly = true)
+    public RadarPreview preview(UUID workspaceId, Set<ReminderType> types) {
+        return WorkspaceAccessHolder.asSystem(() -> run(workspaceId, types, context(workspaceId, clock.instant(), true)));
+    }
+
+    private RadarPreview run(UUID workspaceId, Set<ReminderType> types, RadarContext context) {
+        Set<ReminderType> locked = EnumSet.noneOf(ReminderType.class);
+        Set<ReminderType> failed = EnumSet.noneOf(ReminderType.class);
+        List<RadarSignal> signals = new ArrayList<>();
+        for (RadarDetector detector : detectors) {
+            if (!types.contains(detector.type())) {
+                continue;
+            }
+            if (!featureGateService.hasFeature(workspaceId, detector.feature())) {
+                locked.add(detector.type());
+                continue;
+            }
+            try {
+                signals.addAll(detector.detect(context));
+            } catch (RuntimeException e) {
+                failed.add(detector.type());
+                log.warn("Radar detector {} failed for workspace {}: {}", detector.type(), workspaceId, e.getMessage());
+            }
+        }
+        return new RadarPreview(signals, locked, failed, context.products().size(), context.productTotals().size());
+    }
+
+    private RadarContext context(UUID workspaceId, Instant now, boolean reportMode) {
         LocalDate today = LocalDate.now(clock.withZone(ZoneId.of(properties.zone())));
         return new RadarContext(workspaceId, now, today,
             orderService.getProductSales(workspaceId, properties.salesWindowDays()),
             productService.getProducts(workspaceId, null, PageRequest.of(0, properties.maxProducts())).getContent(),
-            shopService.getShops(workspaceId), properties);
+            shopService.getShops(workspaceId), properties, reportMode);
     }
 
     static Map<String, List<RadarSignal>> merge(List<RadarSignal> signals) {

@@ -131,6 +131,26 @@ class ServiceBackedDetectorTest {
     }
 
     @Test
+    void reportModeAlsoScansProductsWithoutSalesOnTheWorkspaceChannels() {
+        when(contentScanService.scan(eq(WORKSPACE_ID), any())).thenReturn(new ContentScanResponse(null, "shopee",
+            List.of(new ContentRuleHit("medical_claim", "trị dứt điểm", 0, 12, "critical", "title", "Cam kết chữa bệnh",
+                null, null, null, "")), 1, 0, "", true));
+        List<omniseller.omniseller_be.product.dto.response.ProductResponse> products =
+            List.of(product(PRODUCT, "Kem trị dứt điểm", 200, ""));
+        List<omniseller.omniseller_be.shop.dto.response.ShopResponse> shops =
+            List.of(shop(SHOP_A, "shopee", "connected", null));
+
+        assertTrue(new ListingViolationDetector(contentScanService).detect(context(List.of(), products, shops, List.of()))
+            .isEmpty());
+        List<RadarSignal> report = new ListingViolationDetector(contentScanService)
+            .detect(RadarFixtures.report(List.of(), products, shops));
+
+        assertEquals(1, report.size());
+        assertEquals(0, report.get(0).impactWeekly());
+        assertTrue(report.get(0).suggestion().contains("Bỏ \"trị dứt điểm\""), report.get(0).suggestion());
+    }
+
+    @Test
     void disconnectedOrExpiringShopsAreFlaggedWithTheirWeeklyProfit() {
         RadarContext context = context(List.of(sales(SHOP_A, PRODUCT, "Áo", 140, 14_000_000L, 1_400_000L)), List.of(),
             List.of(shop(SHOP_A, "shopee", "needs_reconnect", null),

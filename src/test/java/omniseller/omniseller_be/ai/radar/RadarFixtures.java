@@ -34,7 +34,13 @@ public final class RadarFixtures {
     public static RadarContext context(List<ProductSales> sales, List<ProductResponse> products, List<ShopResponse> shops,
                                        List<String> missingFees) {
         return new RadarContext(WORKSPACE_ID, NOW, TODAY,
-            new ProductSalesReport(TODAY.minusDays(13), TODAY, 14, sales, missingFees), products, shops, properties());
+            new ProductSalesReport(TODAY.minusDays(13), TODAY, 14, sales, missingFees), products, shops, properties(),
+            false);
+    }
+
+    public static RadarContext report(List<ProductSales> sales, List<ProductResponse> products, List<ShopResponse> shops) {
+        return new RadarContext(WORKSPACE_ID, NOW, TODAY,
+            new ProductSalesReport(TODAY.minusDays(13), TODAY, 14, sales, List.of()), products, shops, properties(), true);
     }
 
     public static ProductSales sales(UUID shopId, UUID productId, String name, long units, long revenue, Long profit) {

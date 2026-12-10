@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,21 +43,23 @@ public class ListingViolationDetector implements RadarDetector {
     public List<RadarSignal> detect(RadarContext context) {
         RadarProperties properties = context.properties();
         Map<UUID, RadarContext.ProductTotals> totals = context.productTotals();
-        List<ProductResponse> selling = context.products().stream()
-            .filter(product -> totals.containsKey(product.id()))
-            .sorted(Comparator.comparingLong((ProductResponse product) -> totals.get(product.id()).revenue()).reversed())
+        List<ProductResponse> candidates = context.products().stream()
+            .filter(product -> context.reportMode() || totals.containsKey(product.id()))
+            .sorted(Comparator.comparingLong((ProductResponse product) -> revenue(totals, product.id())).reversed())
             .limit(properties.maxListingScans())
             .toList();
+        Set<String> workspaceChannels = new LinkedHashSet<>();
+        context.shops().forEach(shop -> workspaceChannels.add(shop.channel()));
         List<RadarSignal> signals = new ArrayList<>();
-        for (ProductResponse product : selling) {
+        for (ProductResponse product : candidates) {
             RadarContext.ProductTotals sold = totals.get(product.id());
-            long weeklyProfit = context.weekly(context.estimatedProfit(sold.profit(), sold.revenue()));
+            long weeklyProfit = sold == null ? 0 : context.weekly(context.estimatedProfit(sold.profit(), sold.revenue()));
             long impact = Math.round(weeklyProfit * properties.confidence().listing().doubleValue());
-            if (impact < properties.minImpact()) {
+            if (!context.reportMode() && impact < properties.minImpact()) {
                 continue;
             }
             String text = text(product, properties.maxTextLength());
-            Set<String> channels = context.channelsOf(product.id());
+            Set<String> channels = sold == null ? workspaceChannels : context.channelsOf(product.id());
             for (String channel : channels) {
                 ContentScanResponse scan = contentScanService.scan(context.workspaceId(), new ContentScanRequest(text, channel));
                 if (scan.criticalCount() == 0) {
@@ -79,6 +82,11 @@ public class ListingViolationDetector implements RadarDetector {
             }
         }
         return signals;
+    }
+
+    private static long revenue(Map<UUID, RadarContext.ProductTotals> totals, UUID productId) {
+        RadarContext.ProductTotals sold = totals.get(productId);
+        return sold == null ? 0 : sold.revenue();
     }
 
     private static String text(ProductResponse product, int maxLength) {

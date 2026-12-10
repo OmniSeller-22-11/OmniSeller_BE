@@ -48,7 +48,7 @@ public class StockCoverDetector implements RadarDetector {
             boolean costed = sold.profit() != null && sold.profit() > 0;
             long unitProfit = context.estimatedProfit(sold.profit(), sold.revenue()) / sold.units();
             long weekly = Math.round(velocity * shortDays * unitProfit);
-            if (weekly < properties.minImpact()) {
+            if (!context.worthShowing(weekly)) {
                 continue;
             }
             long reorder = (long) Math.ceil(velocity * (leadTime + WEEK_DAYS) - stock);

@@ -25,11 +25,16 @@ public record RadarContext(
     ProductSalesReport sales,
     List<ProductResponse> products,
     List<ShopResponse> shops,
-    RadarProperties properties
+    RadarProperties properties,
+    boolean reportMode
 ) {
 
     private static final int WEEK_DAYS = 7;
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+
+    public boolean worthShowing(long impact) {
+        return reportMode ? impact > 0 : impact >= properties.minImpact();
+    }
 
     public Map<UUID, ProductTotals> productTotals() {
         Map<UUID, ProductTotals> totals = new LinkedHashMap<>();

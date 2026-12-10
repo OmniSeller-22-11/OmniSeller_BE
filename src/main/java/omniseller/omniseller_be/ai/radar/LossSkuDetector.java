@@ -33,7 +33,7 @@ public class LossSkuDetector implements RadarDetector {
                 continue;
             }
             long weekly = context.weekly(-sold.profit());
-            if (weekly < properties.minImpact()) {
+            if (!context.worthShowing(weekly)) {
                 continue;
             }
             long perUnit = Math.max(1, -sold.profit() / sold.units());
