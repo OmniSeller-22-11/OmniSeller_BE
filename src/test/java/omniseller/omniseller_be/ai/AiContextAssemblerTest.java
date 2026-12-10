@@ -194,7 +194,7 @@ class AiContextAssemblerTest {
 
     private static ProductResponse product(Long cost) {
         return new ProductResponse(PRODUCT_ID, "BGN-900", "Bình giữ nhiệt 900ml", "Mô tả", "Nhà cửa", null,
-            List.of("a.jpg"), List.of(), 200_000L, null, cost, 40, "safe", "active", Instant.now(), Instant.now());
+            List.of("a.jpg"), List.of(), 200_000L, null, cost, 40, "safe", "active", Instant.now(), Instant.now(), null);
     }
 
     private static PricingResponse pricing(long price, long margin, Long targetPrice, List<FeeType> missing) {

@@ -47,9 +47,14 @@ public final class RadarFixtures {
         return new ProductSales(shopId, productId, "SKU-" + name, name, units, revenue, profit);
     }
 
+    public static ProductResponse product(UUID id, String name, int stock, String description, Integer leadTimeDays) {
+        return new ProductResponse(id, "SKU-" + name, name, description, null, null, List.of(), List.of(), 100_000L,
+            null, 60_000L, stock, "safe", "active", NOW, NOW, leadTimeDays);
+    }
+
     public static ProductResponse product(UUID id, String name, int stock, String description) {
         return new ProductResponse(id, "SKU-" + name, name, description, null, null, List.of(), List.of(), 100_000L,
-            null, 60_000L, stock, "safe", "active", NOW, NOW);
+            null, 60_000L, stock, "safe", "active", NOW, NOW, null);
     }
 
     public static ShopResponse shop(UUID id, String channel, String status, Instant tokenExpiresAt) {

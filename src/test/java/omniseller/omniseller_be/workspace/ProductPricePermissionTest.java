@@ -106,6 +106,6 @@ class ProductPricePermissionTest {
     }
 
     private static ProductRequest request(long price, String name) {
-        return new ProductRequest(name, null, null, null, price, null, 90_000L, 10, List.of(), List.of());
+        return new ProductRequest(name, null, null, null, price, null, 90_000L, 10, List.of(), List.of(), null);
     }
 }

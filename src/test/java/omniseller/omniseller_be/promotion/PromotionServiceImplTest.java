@@ -148,6 +148,6 @@ class PromotionServiceImplTest {
 
     private static ProductResponse product(String sku, Long price, Long cost) {
         return new ProductResponse(UUID.nameUUIDFromBytes(sku.getBytes()), sku, sku, null, null, null, List.of(),
-            List.of(), price, null, cost, 10, "safe", "active", Instant.now(), Instant.now());
+            List.of(), price, null, cost, 10, "safe", "active", Instant.now(), Instant.now(), null);
     }
 }

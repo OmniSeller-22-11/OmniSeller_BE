@@ -31,9 +31,10 @@ public class StockCoverDetector implements RadarDetector {
         RadarProperties properties = context.properties();
         Map<UUID, RadarContext.ProductTotals> totals = context.productTotals();
         int days = context.sales().days();
-        int leadTime = properties.leadTimeDays();
         List<RadarSignal> signals = new ArrayList<>();
         for (ProductResponse product : context.products()) {
+            boolean ownLeadTime = product.leadTimeDays() != null && product.leadTimeDays() > 0;
+            int leadTime = ownLeadTime ? product.leadTimeDays() : properties.leadTimeDays();
             RadarContext.ProductTotals sold = totals.get(product.id());
             if (sold == null || sold.units() <= 0) {
                 continue;
@@ -62,7 +63,8 @@ public class StockCoverDetector implements RadarDetector {
                 "Kiểm tra kho", "/products/" + product.id() + "/edit", weekly, properties.confidence().stock(),
                 "Bán " + RadarFormat.decimal(velocity) + " sp/ngày (" + days + " ngày qua), còn "
                     + RadarFormat.number(stock) + " sp → hết sau " + RadarFormat.decimal(daysLeft)
-                    + " ngày. Nhập hàng mất " + leadTime + " ngày → thiếu hàng " + RadarFormat.decimal(shortDays)
+                    + " ngày. Nhập hàng mất " + leadTime + " ngày" + (ownLeadTime ? "" : " (mặc định, đặt riêng ở trang sửa sản phẩm)")
+                    + " → thiếu hàng " + RadarFormat.decimal(shortDays)
                     + " ngày × lãi " + RadarFormat.vnd(unitProfit) + "/sp"
                     + (costed ? "" : " (ước tính " + RadarFormat.decimal(properties.defaultMarginPct())
                         + "% giá bán vì chưa có giá vốn)")));

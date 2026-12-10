@@ -145,6 +145,7 @@ public class ProductServiceImpl implements ProductService {
         values.put("categoryPath", product.getCategoryPath());
         values.put("brand", product.getBrand());
         values.put("stock", product.getStock());
+        values.put("leadTimeDays", product.getLeadTimeDays());
         values.put("images", product.getImages() == null ? List.of() : List.copyOf(product.getImages()));
         values.put("tags", product.getTags() == null ? List.of() : List.copyOf(product.getTags()));
         return values;
@@ -159,6 +160,7 @@ public class ProductServiceImpl implements ProductService {
         product.setOriginalPrice(request.originalPrice());
         product.setCostOfGoods(request.costOfGoods());
         product.setStock(request.stock());
+        product.setLeadTimeDays(request.leadTimeDays());
         product.setImages(request.images() != null ? request.images() : List.of());
         product.setTags(request.tags() != null ? request.tags() : List.of());
         product.setStatus(ProductStatus.ACTIVE);
@@ -172,7 +174,7 @@ public class ProductServiceImpl implements ProductService {
             p.getPrice(), p.getOriginalPrice(), p.getCostOfGoods(),
             p.getStock(), p.getStockStatus().name().toLowerCase(),
             p.getStatus().name().toLowerCase(),
-            p.getCreatedAt(), p.getUpdatedAt()
+            p.getCreatedAt(), p.getUpdatedAt(), p.getLeadTimeDays()
         );
     }
 }

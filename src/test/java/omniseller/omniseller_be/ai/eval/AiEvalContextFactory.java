@@ -235,7 +235,7 @@ public final class AiEvalContextFactory {
                 catalog.add(new ProductResponse(id, item.path("sku").asText(), item.path("name").asText(), null, null,
                     null, List.of(), List.of(), item.path("price").asLong(), null,
                     cost.isMissingNode() || cost.isNull() ? null : cost.asLong(), 10, "safe", "active", Instant.now(),
-                    Instant.now()));
+                    Instant.now(), null));
                 if (item.has("shipping")) {
                     profiles.add(new CostProfileResponse(UUID.randomUUID(), id, "", "", SHOP_ID, "", BigDecimal.ZERO,
                         item.path("shipping").asLong(), 0L, 0L, BigDecimal.ZERO, 0L, Instant.now()));
@@ -357,7 +357,7 @@ public final class AiEvalContextFactory {
             spec.path("name").asText("Bình giữ nhiệt inox 304 900ml"), text(spec, "description", null),
             text(spec, "category", "Nhà cửa > Bình nước"), null, images, tags,
             spec.path("price").asLong(200_000), null, cost.isMissingNode() || cost.isNull() ? null : cost.asLong(),
-            spec.path("stock").asInt(40), "safe", "active", Instant.now(), Instant.now());
+            spec.path("stock").asInt(40), "safe", "active", Instant.now(), Instant.now(), null);
     }
 
     private static String text(JsonNode spec, String field, String fallback) {

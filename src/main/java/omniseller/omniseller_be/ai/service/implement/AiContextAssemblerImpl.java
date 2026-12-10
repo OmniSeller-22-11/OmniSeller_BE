@@ -297,7 +297,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             product.categoryPath(), product.brand(), product.images(), product.tags(),
             inputs.price() == null ? product.price() : inputs.price(), product.originalPrice(),
             inputs.costOfGoods() == null ? product.costOfGoods() : inputs.costOfGoods(), product.stock(),
-            product.stockStatus(), product.status(), product.createdAt(), product.updatedAt());
+            product.stockStatus(), product.status(), product.createdAt(), product.updatedAt(), product.leadTimeDays());
     }
 
     private static ProductResponse withListing(ProductResponse product, AiListingInputs inputs, Builder builder) {
@@ -312,7 +312,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             inputs.images() == null ? product.images() : inputs.images(),
             inputs.tags() == null ? product.tags() : inputs.tags(), product.price(), product.originalPrice(),
             product.costOfGoods(), product.stock(), product.stockStatus(), product.status(), product.createdAt(),
-            product.updatedAt());
+            product.updatedAt(), product.leadTimeDays());
     }
 
     private void addProduct(ProductResponse product, Builder builder) {
@@ -340,6 +340,10 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         }
         if (product.stock() != null) {
             builder.fact("product.stock", "Tồn kho", BigDecimal.valueOf(product.stock()), UNITS, SOURCE_PRODUCT);
+        }
+        if (product.leadTimeDays() != null) {
+            builder.fact("product.lead_time_days", "Thời gian nhập hàng", BigDecimal.valueOf(product.leadTimeDays()),
+                DAYS, SOURCE_PRODUCT);
         }
         if (product.name() != null) {
             builder.fact("product.name_length", "Độ dài tên sản phẩm", BigDecimal.valueOf(product.name().length()),

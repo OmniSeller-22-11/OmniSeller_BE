@@ -39,6 +39,21 @@ class StockAndLossDetectorTest {
     }
 
     @Test
+    void productLeadTimeOverridesTheDefault() {
+        List<omniseller.omniseller_be.order.dto.response.ProductSales> sold =
+            List.of(sales(SHOP_A, PRODUCT, "Áo", 140, 14_000_000L, 2_800_000L));
+
+        assertTrue(new StockCoverDetector().detect(context(sold, List.of(RadarFixtures.product(PRODUCT, "Áo", 30, "", 3)),
+            List.of(), List.of())).isEmpty());
+        RadarSignal slow = new StockCoverDetector().detect(context(sold,
+            List.of(RadarFixtures.product(PRODUCT, "Áo", 30, "", 10)), List.of(), List.of())).get(0);
+
+        assertEquals(1_400_000, slow.impactWeekly());
+        assertTrue(slow.basis().contains("Nhập hàng mất 10 ngày →"), slow.basis());
+        assertTrue(slow.suggestion().contains("140 sp"), slow.suggestion());
+    }
+
+    @Test
     void stockCoveringTheLeadTimeRaisesNothing() {
         RadarContext context = context(List.of(sales(SHOP_A, PRODUCT, "Áo", 140, 14_000_000L, 2_800_000L)),
             List.of(product(PRODUCT, "Áo", 80, "")), List.of(), List.of());
