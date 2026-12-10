@@ -1,5 +1,8 @@
 package omniseller.omniseller_be.shop.importer;
 
+import omniseller.omniseller_be.common.dto.AdsImportResult;
+import omniseller.omniseller_be.common.dto.ImportedAdStat;
+import omniseller.omniseller_be.common.service.AdsImportService;
 import omniseller.omniseller_be.common.service.OrderImportService;
 import omniseller.omniseller_be.common.service.ProductImportService;
 import omniseller.omniseller_be.shop.SyncTestFixtures;
@@ -16,8 +19,10 @@ import omniseller.omniseller_be.shop.enums.SyncJobType;
 import omniseller.omniseller_be.shop.enums.SyncSource;
 import omniseller.omniseller_be.shop.repository.SyncImportFileRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -25,8 +30,10 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -40,10 +47,12 @@ class FileImportConnectorTest {
     private final SyncImportFileRepository files = mock(SyncImportFileRepository.class);
     private final OrderImportService orders = mock(OrderImportService.class);
     private final ProductImportService products = mock(ProductImportService.class);
+    private final AdsImportService ads = mock(AdsImportService.class);
     private final SyncProperties properties = SyncTestFixtures.properties();
     private final FileImportConnector connector = new FileImportConnector(files, new TabularFileReader(properties),
         new OrderImportParser(SyncTestFixtures.mappingProvider(), properties),
-        new ProductImportParser(SyncTestFixtures.mappingProvider(), properties), orders, products, properties);
+        new ProductImportParser(SyncTestFixtures.mappingProvider(), properties),
+        new AdsImportParser(SyncTestFixtures.mappingProvider(), properties), orders, products, ads, properties);
 
     @Test
     void supportsOnlyFileJobsForOrdersAndProducts() {
@@ -101,6 +110,40 @@ class FileImportConnectorTest {
         assertThatThrownBy(() -> connector.run(context(SyncJobType.ORDER, new ArrayList<>())))
             .isInstanceOf(SyncPermanentException.class)
             .hasMessageContaining("tải tệp lên lại");
+    }
+
+    @Test
+    void importsAdsReportSummingRowsPerCampaignAndDayAndReportsUnknownCampaigns() {
+        String csv = String.join("\n",
+            "Ngày,Tên chiến dịch,Chi phí,Doanh thu,Lượt chuyển đổi",
+            "2026-12-01,Bình giữ nhiệt GMV Max,100.000,450.000,3",
+            "2026-12-01,Bình giữ nhiệt GMV Max,50.000,150.000,1",
+            "2026-12-02,Bình giữ nhiệt GMV Max,120.000,360.000,2",
+            "2026-12-02,Chiến dịch lạ,80.000,0,0",
+            "sai ngày,Bình giữ nhiệt GMV Max,10.000,0,0");
+        when(files.findByJobId(1L)).thenReturn(Optional.of(file(ImportReportType.ADS, csv)));
+        when(ads.upsertDailyStats(eq(SHOP_ID), any())).thenAnswer(invocation -> {
+            List<ImportedAdStat> stats = invocation.getArgument(1);
+            List<ImportedAdStat> unknown = stats.stream().filter(stat -> stat.campaignName().equals("Chiến dịch lạ")).toList();
+            return new AdsImportResult(stats.size() - unknown.size(), unknown);
+        });
+
+        SyncOutcome outcome = connector.run(context(SyncJobType.ADS, new ArrayList<>()));
+
+        ArgumentCaptor<List<ImportedAdStat>> written = ArgumentCaptor.captor();
+        verify(ads, atLeastOnce()).upsertDailyStats(eq(SHOP_ID), written.capture());
+        assertThat(written.getAllValues().stream().flatMap(List::stream).toList()).extracting(ImportedAdStat::date, ImportedAdStat::spend, ImportedAdStat::gmv,
+                ImportedAdStat::orders)
+            .containsExactly(
+                tuple(LocalDate.of(2026, 12, 1), 150_000L, 600_000L, 4),
+                tuple(LocalDate.of(2026, 12, 2), 120_000L, 360_000L, 2),
+                tuple(LocalDate.of(2026, 12, 2), 80_000L, 0L, 0));
+        assertThat(outcome.processed()).isEqualTo(2);
+        assertThat(outcome.failed()).isEqualTo(2);
+        assertThat(outcome.errors()).extracting(SyncRowError::message)
+            .anyMatch(message -> message.contains("Chiến dịch lạ"))
+            .anyMatch(message -> message.contains("sai ngày"));
+        assertThat(connector.supports(SyncSource.FILE, Channel.SHOPEE, SyncJobType.ADS)).isTrue();
     }
 
     private static SyncJobContext context(SyncJobType type, List<int[]> progress) {

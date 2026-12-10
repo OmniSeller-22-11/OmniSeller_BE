@@ -34,9 +34,7 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
     private static final BigDecimal EPSILON = new BigDecimal("0.000001");
     private static final int MAX_VIOLATIONS = 10;
     private static final List<String> VERDICT_ORDER = List.of("ok", "needs_improvement", "risky");
-    private static final String PRODUCT_PRICE = "product.price";
-    private static final Set<String> PRICE_CANDIDATES = Set.of(
-        "pricing.breakeven_price", "pricing.price_for_target_margin");
+    private static final String RATIO = "ratio";
 
     private final AiGuardrails guardrails;
 
@@ -157,7 +155,7 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
                 violations.add("patch must be an array");
             } else {
                 suggestion.patch().forEach(patch -> checkPatch(patch, context, violations));
-                checkPriceSuggestion(suggestion, context, violations);
+                checkComputedPatches(suggestion, context, violations);
             }
             if (suggestion.impactVnd() != null
                 && !moneyFacts.contains(BigDecimal.valueOf(suggestion.impactVnd()).abs().stripTrailingZeros())) {
@@ -179,25 +177,39 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
             .forEach(banned -> violations.add("rewrite contains banned phrase: " + banned.phrase()));
     }
 
-    private void checkPriceSuggestion(AiAnswerSuggestion suggestion, AiContext context, Set<String> violations) {
+    private void checkComputedPatches(AiAnswerSuggestion suggestion, AiContext context, Set<String> violations) {
         for (AiAnswerPatch patch : suggestion.patch()) {
-            if (patch == null || !PRODUCT_PRICE.equals(patch.field()) || isBlank(patch.to())) {
+            if (patch == null || patch.field() == null || isBlank(patch.to())) {
                 continue;
             }
-            BigDecimal proposed = parsePrice(patch.to());
+            AiGuardrails.ComputedPatch rule = guardrails.computedPatches().get(patch.field());
+            if (rule == null) {
+                continue;
+            }
+            BigDecimal proposed = parseNumber(patch.to(), rule.number());
             boolean computed = proposed != null && context.facts().stream()
-                .filter(fact -> PRICE_CANDIDATES.contains(fact.key()))
+                .filter(fact -> rule.facts().contains(fact.key()))
                 .anyMatch(fact -> fact.value().compareTo(proposed) == 0);
             if (!computed) {
-                violations.add("price suggestion must use a computed price");
+                violations.add(rule.computedViolation());
             }
-            if (!suggestion.rationale().contains("%") && !suggestion.title().contains("%")) {
-                violations.add("price suggestion must state the margin after the change");
+            if (rule.mention() != null && !suggestion.rationale().contains(rule.mention())
+                && !suggestion.title().contains(rule.mention())) {
+                violations.add(rule.mentionViolation());
             }
         }
     }
 
-    private static BigDecimal parsePrice(String value) {
+    private static BigDecimal parseNumber(String value, String kind) {
+        if (RATIO.equals(kind)) {
+            String compact = value.strip().replace(" ", "");
+            String normalized = compact.contains(".") ? compact.replace(",", "") : compact.replace(',', '.');
+            try {
+                return new BigDecimal(normalized.replaceAll("[^0-9.]", ""));
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
         String digits = value.replaceAll("[^0-9]", "");
         return digits.isEmpty() ? null : new BigDecimal(digits);
     }

@@ -10,4 +10,6 @@ public interface AiPromptBuilder {
     AiPrompt build(AiContext context, List<String> previousViolations);
 
     String promptVersion();
+
+    List<String> requiredMetrics(String template);
 }

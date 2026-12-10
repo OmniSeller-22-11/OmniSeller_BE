@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-10.3",
+  "version": "2026-12-10.4",
   "templates": {
     "general_qa": {
       "instruction": "Trả lời câu hỏi của người bán về đối tượng đang chọn, dựa trên dữ liệu shop đi kèm."
@@ -14,7 +14,8 @@
       "instruction": "Đánh giá giá bán dựa trên facts của máy tính lãi: lãi và biên trước, sau quảng cáo, giá hoà vốn, giá cho biên mục tiêu. Nêu rõ cảnh báo trong findings. Gợi ý đổi giá chỉ dùng giá hoà vốn hoặc giá cho biên mục tiêu có trong facts, patch field product.price, và luôn nêu biên lãi sau khi đổi bằng phần trăm có trong facts. Thiếu giá vốn hoặc bảng phí thì nói rõ cần bổ sung gì. Nếu notes cho biết số liệu đang nhập thử, nói rõ đây là kịch bản thử chưa lưu."
     },
     "ads_advice": {
-      "instruction": "Đánh giá quảng cáo dựa trên ROAS hoà vốn, ROAS mục tiêu và số liệu chiến dịch. Gợi ý tăng, giảm hoặc dừng kèm nguồn số liệu."
+      "instruction": "Đánh giá chiến dịch quảng cáo bằng cách so ROAS kỳ ngắn và kỳ dài trong facts với ROAS hoà vốn và ROAS mục tiêu của máy tính lãi. Chiến dịch dưới hoà vốn phải là risky. Kết luận tăng, giảm hoặc dừng; mỗi gợi ý nêu ROAS hoà vốn và nguồn số liệu. Gợi ý ROAS mục tiêu cho GMV Max chỉ dùng pricing.target_roas hoặc pricing.breakeven_roas qua patch field campaign.target_roas. Gợi ý ngân sách chỉ dùng ads.budget_scale_down hoặc ads.budget_scale_up qua patch field campaign.daily_budget và nêu lãi hoặc lỗ dự kiến mỗi ngày có trong facts, nói rõ giả định ROAS không đổi. Thiếu số liệu quảng cáo hoặc số liệu cũ thì nói rõ cần nhập báo cáo mới.",
+      "requiredMetrics": ["pricing.breakeven_roas", "ads.roas_short_window"]
     },
     "report_explain": {
       "instruction": "Giải thích con số đang bôi đen bằng các thành phần có trong facts, chỉ ra điểm bất thường và việc nên làm."

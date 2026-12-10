@@ -114,7 +114,7 @@ public class AiGatewayServiceImpl implements AiGatewayService {
     }
 
     private AiGatewayResult fallback(AiContext context, List<String> flags, AiUsage usage, int attempts) {
-        AiAnswer answer = fallbackFactory.build(context);
+        AiAnswer answer = normalize(fallbackFactory.build(context), context);
         return result(answer, false, true, attempts, flags, usage);
     }
 
@@ -131,6 +131,10 @@ public class AiGatewayServiceImpl implements AiGatewayService {
         for (AiAnswerMetric metric : answer.metrics()) {
             AiFact fact = context.fact(metric.name()).orElseThrow();
             metrics.putIfAbsent(fact.key(), new AiAnswerMetric(fact.key(), fact.value(), fact.unit(), fact.source()));
+        }
+        for (String required : promptBuilder.requiredMetrics(context.template())) {
+            context.fact(required).ifPresent(fact -> metrics.putIfAbsent(fact.key(),
+                new AiAnswerMetric(fact.key(), fact.value(), fact.unit(), fact.source())));
         }
         return answer.withConfidence(reported.atMost(ceiling).toJson()).withMetrics(List.copyOf(metrics.values()));
     }

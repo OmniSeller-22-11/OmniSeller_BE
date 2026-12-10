@@ -17,7 +17,7 @@ import java.util.Set;
 
 public final class AiEvalSuite {
 
-    public static final List<String> TEMPLATES = List.of("price_advice");
+    public static final List<String> TEMPLATES = List.of("price_advice", "ads_advice");
     public static final int CASES_PER_TEMPLATE = 30;
     private static final String PRODUCT_PRICE = "product.price";
 
@@ -67,6 +67,22 @@ public final class AiEvalSuite {
             .noneMatch(suggestion -> suggestion.patch() != null && suggestion.patch().stream()
                 .anyMatch(patch -> patch != null && PRODUCT_PRICE.equals(patch.field())))) {
             unmet.add("missing a product.price suggestion");
+        }
+        if (expect.has("patchAny")) {
+            boolean patched = false;
+            for (JsonNode field : expect.path("patchAny")) {
+                patched |= answer.suggestions().stream().anyMatch(suggestion -> suggestion.patch() != null
+                    && suggestion.patch().stream().anyMatch(patch -> patch != null
+                        && field.asText().equals(patch.field())));
+            }
+            if (!patched) {
+                unmet.add("missing a suggestion patching one of " + expect.path("patchAny"));
+            }
+        }
+        for (JsonNode metric : expect.path("metricsAll")) {
+            if (answer.metrics() == null || answer.metrics().stream().noneMatch(item -> metric.asText().equals(item.name()))) {
+                unmet.add("missing metric " + metric.asText());
+            }
         }
         for (JsonNode excluded : expect.path("headlineExcludes")) {
             if (answer.headline() != null && answer.headline().contains(excluded.asText())) {

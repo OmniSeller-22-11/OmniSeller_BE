@@ -2,41 +2,61 @@ package omniseller.omniseller_be.ai.eval;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import omniseller.omniseller_be.ads.config.AdsProperties;
+import omniseller.omniseller_be.ads.dto.AdWindowTotals;
+import omniseller.omniseller_be.ads.entity.AdCampaign;
+import omniseller.omniseller_be.ads.enums.ChannelAdType;
+import omniseller.omniseller_be.ads.repository.AdCampaignDailyRepository;
+import omniseller.omniseller_be.ads.repository.AdCampaignRepository;
+import omniseller.omniseller_be.ads.service.implement.AdCampaignServiceImpl;
 import omniseller.omniseller_be.ai.AiTestFixtures;
 import omniseller.omniseller_be.ai.dto.context.AiContext;
 import omniseller.omniseller_be.ai.dto.request.AiInteractionRequest;
 import omniseller.omniseller_be.ai.dto.request.AiPriceInputs;
 import omniseller.omniseller_be.ai.service.implement.AiContextAssemblerImpl;
+import omniseller.omniseller_be.common.service.FeatureGateService;
 import omniseller.omniseller_be.order.dto.response.ShopOrderStatsResponse;
 import omniseller.omniseller_be.order.service.OrderService;
 import omniseller.omniseller_be.product.dto.FeeLine;
 import omniseller.omniseller_be.product.dto.FeeResolution;
 import omniseller.omniseller_be.product.dto.response.CostProfileResponse;
 import omniseller.omniseller_be.product.dto.response.ProductResponse;
+import omniseller.omniseller_be.product.entity.Product;
 import omniseller.omniseller_be.product.enums.FeeBase;
 import omniseller.omniseller_be.product.enums.FeeType;
+import omniseller.omniseller_be.product.repository.ProductRepository;
 import omniseller.omniseller_be.product.service.CostProfileService;
 import omniseller.omniseller_be.product.service.FeeScheduleService;
+import omniseller.omniseller_be.product.service.PricingService;
 import omniseller.omniseller_be.product.service.ProductService;
 import omniseller.omniseller_be.product.service.implement.PricingServiceImpl;
 import omniseller.omniseller_be.product.service.implement.ProfitCalculatorImpl;
 import omniseller.omniseller_be.shop.dto.response.ShopPricingProfile;
+import omniseller.omniseller_be.shop.entity.Shop;
 import omniseller.omniseller_be.shop.enums.BusinessEntity;
 import omniseller.omniseller_be.shop.enums.Channel;
 import omniseller.omniseller_be.shop.enums.ShopType;
+import omniseller.omniseller_be.shop.repository.ShopRepository;
 import omniseller.omniseller_be.shop.service.ShopService;
+import omniseller.omniseller_be.workspace.entity.Workspace;
+import omniseller.omniseller_be.workspace.repository.WorkspaceRepository;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -45,6 +65,9 @@ public final class AiEvalContextFactory {
     private static final UUID WORKSPACE_ID = UUID.fromString("00000000-0000-0000-0000-0000000000e1");
     private static final UUID PRODUCT_ID = UUID.fromString("00000000-0000-0000-0000-0000000000e2");
     private static final UUID SHOP_ID = UUID.fromString("00000000-0000-0000-0000-0000000000e3");
+    private static final UUID CAMPAIGN_ID = UUID.fromString("00000000-0000-0000-0000-0000000000e4");
+    private static final String ZONE = "Asia/Ho_Chi_Minh";
+    public static final AdsProperties ADS = new AdsProperties(ZONE, 7, 30, 30, 3, 20, 1000, BigDecimal.TEN);
 
     private AiEvalContextFactory() {
     }
@@ -82,21 +105,65 @@ public final class AiEvalContextFactory {
             spec.path("shippingCost").asLong(0), spec.path("adCostPerOrder").asLong(0), 0L, BigDecimal.ZERO, 0L,
             Instant.now())));
         when(feeScheduleService.resolve(any(), any(), any(), any(), any())).thenReturn(fees(spec));
+        PricingService pricingService = new PricingServiceImpl(shopService, feeScheduleService,
+            new ProfitCalculatorImpl());
 
-        AiContextAssemblerImpl assembler = new AiContextAssemblerImpl(productService,
-            new PricingServiceImpl(shopService, feeScheduleService, new ProfitCalculatorImpl()), costProfileService,
-            shopService, orderService, AiTestFixtures.GUARDRAILS,
+        AdCampaignServiceImpl adCampaignService = adCampaignService(spec.path("campaign"), productService,
+            costProfileService, pricingService);
+        AiContextAssemblerImpl assembler = new AiContextAssemblerImpl(productService, pricingService,
+            costProfileService, shopService, orderService, adCampaignService, AiTestFixtures.GUARDRAILS,
             AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
+        boolean hasCampaign = !spec.path("campaign").isMissingNode() && !spec.path("campaign").isNull();
         AiInteractionRequest request = new AiInteractionRequest(
-            hasProduct ? PRODUCT_ID : null,
-            hasShop ? SHOP_ID : null,
+            hasProduct && !hasCampaign ? PRODUCT_ID : null,
+            hasShop && !hasCampaign ? SHOP_ID : null,
             spec.path("contextLabel").asText(null),
             spec.path("selected").asText(),
             spec.path("question").asText(),
             template,
             spec.path("screen").asText(null),
-            priceInputs(spec.path("priceInputs")));
+            priceInputs(spec.path("priceInputs")),
+            hasCampaign ? CAMPAIGN_ID : null);
         return assembler.assemble(WORKSPACE_ID, request);
+    }
+
+    private static AdCampaignServiceImpl adCampaignService(JsonNode campaignSpec, ProductService productService,
+                                                           CostProfileService costProfileService,
+                                                           PricingService pricingService) {
+        AdCampaignRepository campaigns = mock(AdCampaignRepository.class);
+        AdCampaignDailyRepository daily = mock(AdCampaignDailyRepository.class);
+        if (!campaignSpec.isMissingNode() && !campaignSpec.isNull()) {
+            Workspace workspace = new Workspace();
+            workspace.setId(WORKSPACE_ID);
+            Product product = new Product();
+            product.setId(PRODUCT_ID);
+            Shop shop = new Shop();
+            shop.setId(SHOP_ID);
+            AdCampaign campaign = new AdCampaign();
+            campaign.setId(CAMPAIGN_ID);
+            campaign.setWorkspace(workspace);
+            campaign.setProduct(product);
+            campaign.setShop(shop);
+            campaign.setName(campaignSpec.path("name").asText("GMV Max Bình giữ nhiệt"));
+            campaign.setChannelAdType(ChannelAdType.SHOPEE_ADS);
+            campaign.setDailyBudget(campaignSpec.path("budget").asLong(150_000));
+            when(campaigns.findById(CAMPAIGN_ID)).thenReturn(Optional.of(campaign));
+            JsonNode lastDays = campaignSpec.path("lastDataDaysAgo");
+            LocalDate today = LocalDate.now(ZoneId.of(ZONE));
+            when(daily.lastStatDate(CAMPAIGN_ID)).thenReturn(lastDays.isMissingNode() || lastDays.isNull()
+                ? Optional.empty() : Optional.of(today.minusDays(lastDays.asLong())));
+            when(daily.totals(eq(CAMPAIGN_ID), any(), any())).thenAnswer(invocation -> {
+                LocalDate from = invocation.getArgument(1);
+                LocalDate to = invocation.getArgument(2);
+                long days = ChronoUnit.DAYS.between(from, to) + 1;
+                JsonNode window = days <= ADS.shortWindowDays() ? campaignSpec.path("short") : campaignSpec.path("long");
+                return new AdWindowTotals(window.path("spend").asLong(0), window.path("gmv").asLong(0),
+                    window.path("orders").asLong(0), window.path("days").asLong(0), from, to);
+            });
+        }
+        return new AdCampaignServiceImpl(campaigns, daily, mock(ProductRepository.class), mock(ShopRepository.class),
+            mock(WorkspaceRepository.class), mock(FeatureGateService.class), productService, costProfileService,
+            pricingService, ADS);
     }
 
     private static AiPriceInputs priceInputs(JsonNode inputs) {

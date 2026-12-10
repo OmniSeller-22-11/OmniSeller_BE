@@ -11,6 +11,7 @@ import omniseller.omniseller_be.shop.enums.ImportReportType;
 import omniseller.omniseller_be.shop.enums.SyncJobStatus;
 import omniseller.omniseller_be.shop.enums.SyncJobType;
 import omniseller.omniseller_be.shop.enums.SyncSource;
+import omniseller.omniseller_be.shop.importer.AdsImportParser;
 import omniseller.omniseller_be.shop.importer.ImportMappingProvider;
 import omniseller.omniseller_be.shop.importer.OrderImportParser;
 import omniseller.omniseller_be.shop.importer.ProductImportParser;
@@ -65,7 +66,7 @@ class SyncJobServiceImplTest {
         });
         service = new SyncJobServiceImpl(shopRepository, syncJobRepository, importFileRepository,
             new TabularFileReader(properties), new OrderImportParser(mapping, properties),
-            new ProductImportParser(mapping, properties), properties);
+            new ProductImportParser(mapping, properties), new AdsImportParser(mapping, properties), properties);
     }
 
     @Test

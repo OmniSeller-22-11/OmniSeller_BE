@@ -54,6 +54,19 @@
         "category": { "required": false, "aliases": ["Ngành hàng", "Category"] }
       },
       "statuses": {}
+    },
+    "ads": {
+      "fields": {
+        "date": { "required": true, "aliases": ["Ngày", "Date", "Ngày báo cáo", "Thời gian", "By Day"] },
+        "campaignName": { "required": true, "aliases": ["Tên chiến dịch", "Tên Quảng cáo", "Campaign name", "Campaign Name"] },
+        "campaignId": { "required": false, "aliases": ["ID chiến dịch", "Mã chiến dịch", "Campaign ID"] },
+        "spend": { "required": true, "aliases": ["Chi phí", "Chi tiêu", "Chi phí quảng cáo", "Cost", "Spend", "Total cost"] },
+        "gmv": { "required": true, "aliases": ["Doanh thu", "Doanh số", "GMV", "Gross revenue", "Revenue"] },
+        "orders": { "required": false, "aliases": ["Lượt chuyển đổi", "Số đơn", "Đơn hàng", "Orders", "Orders (SKU)", "Conversions"] },
+        "impressions": { "required": false, "aliases": ["Số lượt xem", "Lượt hiển thị", "Impressions"] },
+        "clicks": { "required": false, "aliases": ["Số lượt click", "Lượt nhấp", "Clicks"] }
+      },
+      "statuses": {}
     }
   }
 }

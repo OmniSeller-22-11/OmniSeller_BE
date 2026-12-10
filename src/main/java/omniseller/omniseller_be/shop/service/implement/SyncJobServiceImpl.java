@@ -12,6 +12,7 @@ import omniseller.omniseller_be.shop.enums.ImportReportType;
 import omniseller.omniseller_be.shop.enums.SyncJobStatus;
 import omniseller.omniseller_be.shop.enums.SyncJobType;
 import omniseller.omniseller_be.shop.enums.SyncSource;
+import omniseller.omniseller_be.shop.importer.AdsImportParser;
 import omniseller.omniseller_be.shop.importer.ImportFileException;
 import omniseller.omniseller_be.shop.importer.ImportRow;
 import omniseller.omniseller_be.shop.importer.ImportTable;
@@ -61,6 +62,7 @@ public class SyncJobServiceImpl implements SyncJobService {
     private final TabularFileReader tabularFileReader;
     private final OrderImportParser orderImportParser;
     private final ProductImportParser productImportParser;
+    private final AdsImportParser adsImportParser;
     private final SyncProperties properties;
 
     public SyncJobServiceImpl(ShopRepository shopRepository,
@@ -69,6 +71,7 @@ public class SyncJobServiceImpl implements SyncJobService {
                               TabularFileReader tabularFileReader,
                               OrderImportParser orderImportParser,
                               ProductImportParser productImportParser,
+                              AdsImportParser adsImportParser,
                               SyncProperties properties) {
         this.shopRepository = shopRepository;
         this.syncJobRepository = syncJobRepository;
@@ -76,6 +79,7 @@ public class SyncJobServiceImpl implements SyncJobService {
         this.tabularFileReader = tabularFileReader;
         this.orderImportParser = orderImportParser;
         this.productImportParser = productImportParser;
+        this.adsImportParser = adsImportParser;
         this.properties = properties;
     }
 
@@ -98,8 +102,7 @@ public class SyncJobServiceImpl implements SyncJobService {
         byte[] data = readBytes(file);
         validateContent(type, data);
 
-        SyncJob job = syncJobRepository.save(newJob(shop,
-            type == ImportReportType.ORDERS ? SyncJobType.ORDER : SyncJobType.PRODUCT, SyncSource.FILE));
+        SyncJob job = syncJobRepository.save(newJob(shop, jobType(type), SyncSource.FILE));
 
         SyncImportFile importFile = new SyncImportFile();
         importFile.setJob(job);
@@ -137,6 +140,14 @@ public class SyncJobServiceImpl implements SyncJobService {
     private Shop findShop(UUID workspaceId, UUID shopId) {
         return shopRepository.findByIdAndWorkspaceId(shopId, workspaceId)
             .orElseThrow(() -> new NotFoundException(SHOP_NOT_FOUND));
+    }
+
+    private static SyncJobType jobType(ImportReportType type) {
+        return switch (type) {
+            case ORDERS -> SyncJobType.ORDER;
+            case PRODUCTS -> SyncJobType.PRODUCT;
+            case ADS -> SyncJobType.ADS;
+        };
     }
 
     private ImportReportType parseReportType(String reportType) {
@@ -180,9 +191,11 @@ public class SyncJobServiceImpl implements SyncJobService {
     private void validateContent(ImportReportType type, byte[] data) {
         try {
             ImportTable table = tabularFileReader.read(data);
-            ResolvedHeader header = type == ImportReportType.ORDERS
-                ? orderImportParser.resolveHeader(table)
-                : productImportParser.resolveHeader(table);
+            ResolvedHeader header = switch (type) {
+                case ORDERS -> orderImportParser.resolveHeader(table);
+                case PRODUCTS -> productImportParser.resolveHeader(table);
+                case ADS -> adsImportParser.resolveHeader(table);
+            };
             List<ImportRow> rows = table.rows();
             boolean hasData = rows.subList(header.headerPosition() + 1, rows.size()).stream()
                 .anyMatch(row -> !row.isBlank());

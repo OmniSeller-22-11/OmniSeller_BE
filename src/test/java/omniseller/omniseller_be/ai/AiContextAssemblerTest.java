@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.ai;
 
+import omniseller.omniseller_be.ads.service.AdCampaignService;
 import omniseller.omniseller_be.ai.dto.context.AiContext;
 import omniseller.omniseller_be.ai.dto.context.AiFact;
 import omniseller.omniseller_be.ai.dto.context.AiFinding;
@@ -54,12 +55,13 @@ class AiContextAssemblerTest {
     private final CostProfileService costProfileService = mock(CostProfileService.class);
     private final ShopService shopService = mock(ShopService.class);
     private final OrderService orderService = mock(OrderService.class);
+    private final AdCampaignService adCampaignService = mock(AdCampaignService.class);
     private AiContextAssemblerImpl assembler;
 
     @BeforeEach
     void setUp() {
         assembler = new AiContextAssemblerImpl(productService, pricingService, costProfileService, shopService,
-            orderService, AiTestFixtures.GUARDRAILS, AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
+            orderService, adCampaignService, AiTestFixtures.GUARDRAILS, AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
         when(shopService.getPricingProfile(WORKSPACE_ID, SHOP_ID)).thenReturn(
             new ShopPricingProfile(SHOP_ID, Channel.SHOPEE, ShopType.NORMAL, BusinessEntity.HOUSEHOLD));
     }
@@ -176,7 +178,7 @@ class AiContextAssemblerTest {
 
     private static AiInteractionRequest request(String template, String selected) {
         return new AiInteractionRequest(PRODUCT_ID, SHOP_ID, "Bình giữ nhiệt • Shopee", selected, "Ổn chưa?", template,
-            "product_edit", null);
+            "product_edit", null, null);
     }
 
     private static ProductResponse product(Long cost) {

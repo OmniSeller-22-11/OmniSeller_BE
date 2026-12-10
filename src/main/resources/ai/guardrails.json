@@ -25,5 +25,26 @@
     "đảm bảo bán",
     "100% hiệu quả",
     "chắc chắn lãi"
-  ]
+  ],
+  "computedPatches": {
+    "product.price": {
+      "facts": ["pricing.breakeven_price", "pricing.price_for_target_margin"],
+      "number": "money",
+      "mention": "%",
+      "computedViolation": "price suggestion must use a computed price",
+      "mentionViolation": "price suggestion must state the margin after the change"
+    },
+    "campaign.target_roas": {
+      "facts": ["pricing.target_roas", "pricing.breakeven_roas"],
+      "number": "ratio",
+      "computedViolation": "target ROAS suggestion must use the computed breakeven or target ROAS"
+    },
+    "campaign.daily_budget": {
+      "facts": ["ads.budget_scale_down", "ads.budget_scale_up"],
+      "number": "money",
+      "mention": "đ",
+      "computedViolation": "budget suggestion must use a computed budget",
+      "mentionViolation": "budget suggestion must state the projected profit or loss"
+    }
+  }
 }

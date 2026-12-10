@@ -41,9 +41,13 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
     private static final List<String> SUMMARY_METRICS = List.of(
         "product.price", "pricing.contribution_margin", "pricing.contribution_margin_pct",
         "pricing.profit_after_ads", "pricing.breakeven_price", "pricing.breakeven_roas",
-        "pricing.price_for_target_margin", "pricing.target_roas");
+        "pricing.price_for_target_margin", "pricing.target_roas", "ads.roas_short_window", "ads.roas_long_window",
+        "ads.projected_daily_profit");
     private static final String MASK = "[cần sửa]";
     private static final String INFO = "info";
+    private static final String ADS_TEMPLATE = "ads_advice";
+    private static final String ROAS_SHORT = "ads.roas_short_window";
+    private static final String SHORT_DAYS = "ads.window_days_short_window";
     private static final String CURRENCY = "đ";
 
     private final AiGuardrails guardrails;
@@ -83,6 +87,12 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
         Optional<AiFact> margin = context.fact(CONTRIBUTION_MARGIN);
         if (margin.isPresent() && margin.get().value().signum() <= 0) {
             return losingPriceAnswer(context, margin.get(), metrics);
+        }
+        if (ADS_TEMPLATE.equals(context.template())) {
+            Optional<AiAnswer> ads = adsAnswer(context, metrics);
+            if (ads.isPresent()) {
+                return ads.get();
+            }
         }
         Optional<AiFact> afterAds = context.fact(PROFIT_AFTER_ADS);
         if (afterAds.isPresent() && afterAds.get().value().signum() < 0) {
@@ -125,6 +135,76 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
 
     private static int rank(String verdict) {
         return AiAnswerValidatorImpl.verdictRank(verdict);
+    }
+
+    private Optional<AiAnswer> adsAnswer(AiContext context, List<AiAnswerMetric> metrics) {
+        Optional<AiFact> roas = context.fact(ROAS_SHORT);
+        Optional<AiFact> breakeven = context.fact(AiContextAssemblerImpl.BREAKEVEN_ROAS);
+        if (roas.isEmpty() || breakeven.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<AiFact> target = context.fact(AiContextAssemblerImpl.TARGET_ROAS);
+        String window = context.fact(SHORT_DAYS).map(fact -> VietnameseNumbers.format(fact.value()) + " ngày").orElse("");
+        String roasText = "ROAS " + window + " " + VietnameseNumbers.format(roas.get().value());
+        List<AiAnswerReason> reasons = new ArrayList<>();
+        reasons.add(new AiAnswerReason(roasText + ", ROAS hoà vốn " + VietnameseNumbers.format(breakeven.get().value())
+            + ".", roas.get().key()));
+        List<AiAnswerSuggestion> suggestions = new ArrayList<>();
+        if (roas.get().value().compareTo(breakeven.get().value()) < 0) {
+            targetRoasSuggestion(context).ifPresent(suggestions::add);
+            budgetSuggestion(context, AiContextAssemblerImpl.ADS_BUDGET_DOWN,
+                AiContextAssemblerImpl.ADS_PROJECTED_PROFIT_DOWN, "Giảm ngân sách trong lúc chỉnh ROAS")
+                .ifPresent(suggestions::add);
+            return Optional.of(answer("risky", roasText + " thấp hơn hoà vốn "
+                + VietnameseNumbers.format(breakeven.get().value()), reasons, metrics, suggestions, List.of()));
+        }
+        if (target.isEmpty()) {
+            return Optional.of(answer("needs_improvement", roasText + " trên hoà vốn nhưng biên lãi không đủ cho mục tiêu",
+                reasons, metrics, suggestions, List.of()));
+        }
+        if (roas.get().value().compareTo(target.get().value()) < 0) {
+            targetRoasSuggestion(context).ifPresent(suggestions::add);
+            return Optional.of(answer("needs_improvement", roasText + " có lãi nhưng dưới mục tiêu "
+                + VietnameseNumbers.format(target.get().value()), reasons, metrics, suggestions, List.of()));
+        }
+        budgetSuggestion(context, AiContextAssemblerImpl.ADS_BUDGET_UP, AiContextAssemblerImpl.ADS_PROJECTED_PROFIT_UP,
+            "Thử tăng ngân sách một bước").ifPresent(suggestions::add);
+        return Optional.of(answer("ok", roasText + " đạt mục tiêu " + VietnameseNumbers.format(target.get().value()),
+            reasons, metrics, suggestions, List.of()));
+    }
+
+    private static Optional<AiAnswerSuggestion> targetRoasSuggestion(AiContext context) {
+        Optional<AiFact> target = context.fact(AiContextAssemblerImpl.TARGET_ROAS);
+        if (target.isEmpty() || !context.patchFields().contains(AiContextAssemblerImpl.CAMPAIGN_TARGET_ROAS)) {
+            return Optional.empty();
+        }
+        String margin = context.fact(TARGET_MARGIN_PCT).map(fact -> " để giữ biên lãi " + percent(fact)).orElse("");
+        return Optional.of(new AiAnswerSuggestion(
+            "Đặt ROAS mục tiêu " + VietnameseNumbers.format(target.get().value()),
+            "Nhập ROAS mục tiêu " + VietnameseNumbers.format(target.get().value()) + " cho GMV Max" + margin + ".",
+            List.of(new AiAnswerPatch(AiContextAssemblerImpl.CAMPAIGN_TARGET_ROAS, null, plain(target.get().value()))),
+            null));
+    }
+
+    private static Optional<AiAnswerSuggestion> budgetSuggestion(AiContext context, String budgetKey, String profitKey,
+                                                                 String title) {
+        Optional<AiFact> budget = context.fact(budgetKey);
+        Optional<AiFact> current = context.fact(AiContextAssemblerImpl.ADS_DAILY_BUDGET);
+        Optional<AiFact> profit = context.fact(profitKey);
+        if (budget.isEmpty() || current.isEmpty() || profit.isEmpty()
+            || !context.patchFields().contains(AiContextAssemblerImpl.CAMPAIGN_DAILY_BUDGET)) {
+            return Optional.empty();
+        }
+        String outcome = profit.get().value().signum() < 0
+            ? "lỗ dự kiến " + VietnameseNumbers.format(profit.get().value().abs()) + CURRENCY
+            : "lãi dự kiến " + VietnameseNumbers.format(profit.get().value()) + CURRENCY;
+        return Optional.of(new AiAnswerSuggestion(
+            title,
+            "Ngân sách " + VietnameseNumbers.format(budget.get().value()) + CURRENCY + " mỗi ngày, giữ ROAS hiện tại thì "
+                + outcome + " mỗi ngày.",
+            List.of(new AiAnswerPatch(AiContextAssemblerImpl.CAMPAIGN_DAILY_BUDGET, plain(current.get().value()),
+                plain(budget.get().value()))),
+            null));
     }
 
     private AiAnswer bannedPhraseAnswer(AiContext context, List<AiAnswerMetric> metrics) {

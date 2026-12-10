@@ -71,6 +71,9 @@ public class AdCampaign {
     @Column(name = "health_status", length = 20)
     private CampaignHealth healthStatus;
 
+    @Column(name = "external_campaign_id", length = 100)
+    private String externalCampaignId;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 }

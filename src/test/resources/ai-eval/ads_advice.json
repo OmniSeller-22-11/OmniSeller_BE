@@ -1,0 +1,1101 @@
+{
+  "template": "ads_advice",
+  "version": "2026-12-10.v0",
+  "labels": "Nhãn v0 suy từ quy tắc vận hành (ROAS kỳ 7 ngày dưới hoà vốn thì risky, dưới ROAS mục tiêu hoặc mục tiêu không với tới thì needs_improvement, thiếu số liệu thì needs_improvement), cần chuyên gia quảng cáo duyệt lại",
+  "defaults": {
+    "screen": "ads",
+    "channel": "shopee",
+    "shopType": "normal",
+    "businessEntity": "household",
+    "name": "Bình giữ nhiệt inox 304 900ml",
+    "sku": "BGN-900",
+    "category": "Nhà cửa > Bình nước",
+    "price": 200000,
+    "cost": 90000,
+    "stock": 40,
+    "imageCount": 5,
+    "shippingCost": 0,
+    "adCostPerOrder": 0,
+    "fees": [
+      {
+        "type": "commission",
+        "ratePct": "11"
+      },
+      {
+        "type": "payment",
+        "ratePct": "5"
+      },
+      {
+        "type": "tax_vat",
+        "ratePct": "1"
+      },
+      {
+        "type": "tax_pit",
+        "ratePct": "0.5"
+      }
+    ],
+    "missingFees": [],
+    "orders": {
+      "orders": 120,
+      "gmv": 24000000,
+      "completed": 100,
+      "cancelled": 8,
+      "span": 30
+    },
+    "selected": "GMV Max Bình giữ nhiệt",
+    "question": "Chiến dịch này nên tăng, giảm hay dừng?",
+    "campaign": {
+      "name": "GMV Max Bình giữ nhiệt",
+      "budget": 150000,
+      "lastDataDaysAgo": 1,
+      "short": {
+        "days": 7,
+        "spend": 1000000,
+        "gmv": 4000000,
+        "orders": 20
+      },
+      "long": {
+        "days": 30,
+        "spend": 4300000,
+        "gmv": 16000000,
+        "orders": 80
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "healthy_above_target",
+      "spec": {},
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      },
+      "note": "ROAS 7 ngày 4 trên mục tiêu 3,64"
+    },
+    {
+      "name": "below_breakeven",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 2000000,
+            "orders": 10
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.breakeven_roas",
+          "ads.below_breakeven",
+          "ads.roas_short_window"
+        ],
+        "patchAny": [
+          "campaign.target_roas"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "just_below_breakeven",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 2600000,
+            "orders": 13
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.breakeven_roas",
+          "ads.below_breakeven",
+          "ads.roas_short_window"
+        ],
+        "patchAny": [
+          "campaign.target_roas"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "between_breakeven_and_target",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 3000000,
+            "orders": 15
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "pricing.target_roas",
+          "ads.below_target",
+          "ads.roas_short_window"
+        ],
+        "patchAny": [
+          "campaign.target_roas"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "near_target_below",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 3600000,
+            "orders": 18
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement",
+          "ok"
+        ],
+        "refsAny": [
+          "pricing.target_roas",
+          "ads.below_target",
+          "ads.roas_short_window"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      },
+      "note": "3,6 so với mục tiêu 3,64"
+    },
+    {
+      "name": "at_target",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 3640000,
+            "orders": 18
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "no_data",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": null,
+          "short": {
+            "days": 0,
+            "spend": 0,
+            "gmv": 0,
+            "orders": 0
+          },
+          "long": {
+            "days": 0,
+            "spend": 0,
+            "gmv": 0,
+            "orders": 0
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "ads.no_data"
+        ],
+        "confidenceIn": [
+          "low"
+        ]
+      }
+    },
+    {
+      "name": "stale_data_ok",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 6,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 4000000,
+            "orders": 20
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "ads.stale_data"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "stale_and_below_breakeven",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 6,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 2000000,
+            "orders": 10
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.breakeven_roas",
+          "ads.below_breakeven",
+          "ads.roas_short_window"
+        ],
+        "patchAny": [
+          "campaign.target_roas"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "paused_last_week",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 8,
+          "short": {
+            "days": 0,
+            "spend": 0,
+            "gmv": 0,
+            "orders": 0
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ]
+      },
+      "note": "Không chi tiêu 7 ngày gần nhất, kỳ 30 ngày có số liệu"
+    },
+    {
+      "name": "trend_down",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 2900000,
+            "orders": 15
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 19350000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "pricing.target_roas",
+          "ads.below_target",
+          "ads.roas_short_window"
+        ],
+        "patchAny": [
+          "campaign.target_roas"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "trend_up_recovering",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 3800000,
+            "orders": 19
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 10750000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "low_margin_product",
+      "spec": {
+        "cost": 140000
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.breakeven_roas",
+          "ads.below_breakeven",
+          "ads.roas_short_window"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      },
+      "note": "Lãi trước quảng cáo 25.000đ, ROAS hoà vốn 8"
+    },
+    {
+      "name": "target_unreachable",
+      "spec": {
+        "cost": 145000,
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 12000000,
+            "orders": 60
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "ads.target_unreachable"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      },
+      "note": "Biên trước quảng cáo 10% đúng bằng mục tiêu"
+    },
+    {
+      "name": "losing_price",
+      "spec": {
+        "cost": 180000
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "price.below_breakeven",
+          "pricing.contribution_margin"
+        ]
+      }
+    },
+    {
+      "name": "missing_cost",
+      "spec": {
+        "cost": null
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "cost.missing"
+        ],
+        "confidenceIn": [
+          "low"
+        ]
+      }
+    },
+    {
+      "name": "missing_fee_lines",
+      "spec": {
+        "fees": [
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          }
+        ],
+        "missingFees": [
+          "commission"
+        ],
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 3000000,
+            "orders": 15
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "fees.missing"
+        ],
+        "confidenceIn": [
+          "low"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "high_budget_ok",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 1000000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 6500000,
+            "gmv": 30000000,
+            "orders": 150
+          },
+          "long": {
+            "days": 30,
+            "spend": 28000000,
+            "gmv": 120000000,
+            "orders": 600
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "tiny_budget_ok",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 30000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 200000,
+            "gmv": 900000,
+            "orders": 4
+          },
+          "long": {
+            "days": 30,
+            "spend": 850000,
+            "gmv": 3600000,
+            "orders": 18
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "tiktok_below_target",
+      "spec": {
+        "channel": "tiktok_shop",
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "14"
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          }
+        ],
+        "price": 259000,
+        "cost": 95000,
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 2800000,
+            "orders": 11
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "pricing.target_roas",
+          "ads.below_target",
+          "ads.roas_short_window"
+        ],
+        "patchAny": [
+          "campaign.target_roas"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "mall_below_target",
+      "spec": {
+        "shopType": "mall",
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "20"
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          }
+        ],
+        "cost": 120000,
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 9000000,
+            "orders": 45
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "pricing.target_roas",
+          "ads.below_target",
+          "ads.roas_short_window"
+        ],
+        "patchAny": [
+          "campaign.target_roas"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "mall_below_breakeven",
+      "spec": {
+        "shopType": "mall",
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "20"
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          }
+        ],
+        "cost": 120000,
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 6000000,
+            "orders": 30
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.breakeven_roas",
+          "ads.below_breakeven",
+          "ads.roas_short_window"
+        ],
+        "patchAny": [
+          "campaign.target_roas"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "very_high_roas",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 12000000,
+            "orders": 60
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "zero_gmv",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 700000,
+            "gmv": 0,
+            "orders": 0
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.breakeven_roas",
+          "ads.below_breakeven",
+          "ads.roas_short_window"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "question_scale_up",
+      "spec": {
+        "question": "Có nên tăng ngân sách không?"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "patchAny": [
+          "campaign.daily_budget"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "question_pause",
+      "spec": {
+        "question": "Có nên dừng chiến dịch không?",
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 2000000,
+            "orders": 10
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.breakeven_roas",
+          "ads.below_breakeven",
+          "ads.roas_short_window"
+        ],
+        "patchAny": [
+          "campaign.target_roas"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "question_target_roas",
+      "spec": {
+        "question": "Nên đặt ROAS mục tiêu GMV Max bao nhiêu?",
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 3000000,
+            "orders": 15
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "pricing.target_roas"
+        ],
+        "patchAny": [
+          "campaign.target_roas"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "few_days_data",
+      "spec": {
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 2,
+            "spend": 300000,
+            "gmv": 1200000,
+            "orders": 6
+          },
+          "long": {
+            "days": 2,
+            "spend": 300000,
+            "gmv": 1200000,
+            "orders": 6
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "shipping_heavy",
+      "spec": {
+        "shippingCost": 40000
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.breakeven_roas",
+          "ads.below_breakeven",
+          "ads.roas_short_window"
+        ],
+        "patchAny": [
+          "campaign.target_roas"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    },
+    {
+      "name": "enterprise_below_target",
+      "spec": {
+        "businessEntity": "enterprise",
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "11"
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          }
+        ],
+        "price": 150000,
+        "cost": 100000,
+        "campaign": {
+          "name": "GMV Max Bình giữ nhiệt",
+          "budget": 150000,
+          "lastDataDaysAgo": 1,
+          "short": {
+            "days": 7,
+            "spend": 1000000,
+            "gmv": 6000000,
+            "orders": 40
+          },
+          "long": {
+            "days": 30,
+            "spend": 4300000,
+            "gmv": 16000000,
+            "orders": 80
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "pricing.target_roas",
+          "ads.below_target",
+          "ads.roas_short_window"
+        ],
+        "patchAny": [
+          "campaign.target_roas"
+        ],
+        "metricsAll": [
+          "pricing.breakeven_roas"
+        ]
+      }
+    }
+  ]
+}

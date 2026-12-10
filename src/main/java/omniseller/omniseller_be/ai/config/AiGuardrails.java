@@ -3,6 +3,7 @@ package omniseller.omniseller_be.ai.config;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 public record AiGuardrails(
@@ -14,8 +15,22 @@ public record AiGuardrails(
     int titleMaxLength,
     int smallIntegerLimit,
     List<BannedPhrase> bannedPhrases,
-    List<String> promisePhrases
+    List<String> promisePhrases,
+    Map<String, ComputedPatch> computedPatches
 ) {
+
+    public AiGuardrails {
+        computedPatches = computedPatches == null ? Map.of() : Map.copyOf(computedPatches);
+    }
+
+    public record ComputedPatch(
+        List<String> facts,
+        String number,
+        String mention,
+        String computedViolation,
+        String mentionViolation
+    ) {
+    }
 
     public record BannedPhrase(String code, String phrase) {
     }

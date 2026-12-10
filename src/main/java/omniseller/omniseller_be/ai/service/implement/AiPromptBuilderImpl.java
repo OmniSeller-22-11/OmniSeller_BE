@@ -62,6 +62,12 @@ public class AiPromptBuilderImpl implements AiPromptBuilder {
         return templates.version();
     }
 
+    @Override
+    public List<String> requiredMetrics(String template) {
+        TemplateSpec spec = templates.templates().get(template);
+        return spec == null || spec.requiredMetrics() == null ? List.of() : spec.requiredMetrics();
+    }
+
     private String dataJson(AiContext context) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("screen", context.screen());
@@ -112,6 +118,6 @@ public class AiPromptBuilderImpl implements AiPromptBuilder {
     record PromptTemplates(String version, Map<String, TemplateSpec> templates) {
     }
 
-    record TemplateSpec(String instruction, Integer maxOutputTokens) {
+    record TemplateSpec(String instruction, Integer maxOutputTokens, List<String> requiredMetrics) {
     }
 }

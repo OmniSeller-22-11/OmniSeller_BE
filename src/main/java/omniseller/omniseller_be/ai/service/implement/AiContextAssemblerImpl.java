@@ -1,5 +1,10 @@
 package omniseller.omniseller_be.ai.service.implement;
 
+import omniseller.omniseller_be.ads.dto.request.AdSimulationRequest;
+import omniseller.omniseller_be.ads.dto.response.AdCampaignStatsResponse;
+import omniseller.omniseller_be.ads.dto.response.AdEconomicsResponse;
+import omniseller.omniseller_be.ads.dto.response.AdWindowStats;
+import omniseller.omniseller_be.ads.service.AdCampaignService;
 import omniseller.omniseller_be.ai.config.AiGuardrails;
 import omniseller.omniseller_be.ai.config.AiProperties;
 import omniseller.omniseller_be.ai.dto.context.AiContext;
@@ -53,6 +58,19 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private static final String SOURCE_ORDERS = "orders";
     private static final String SOURCE_TEXT = "selected_text";
     private static final String SOURCE_RULES = "guardrails";
+    private static final String SOURCE_ADS = "ads_report";
+    private static final String SOURCE_SIMULATION = "ads_simulation";
+    static final String CAMPAIGN_TARGET_ROAS = "campaign.target_roas";
+    static final String CAMPAIGN_DAILY_BUDGET = "campaign.daily_budget";
+    static final String ADS_DAILY_BUDGET = "ads.daily_budget";
+    static final String ADS_BUDGET_DOWN = "ads.budget_scale_down";
+    static final String ADS_BUDGET_UP = "ads.budget_scale_up";
+    static final String ADS_PROJECTED_PROFIT = "ads.projected_daily_profit";
+    static final String ADS_PROJECTED_PROFIT_DOWN = "ads.projected_daily_profit_scale_down";
+    static final String ADS_PROJECTED_PROFIT_UP = "ads.projected_daily_profit_scale_up";
+    static final String ADS_PROJECTED_PROFIT_TARGET = "ads.projected_daily_profit_at_target_roas";
+    static final String BREAKEVEN_ROAS = "pricing.breakeven_roas";
+    static final String TARGET_ROAS = "pricing.target_roas";
     private static final int PERCENT_SCALE = 2;
     private static final int DESCRIPTION_EXCERPT = 1_500;
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
@@ -61,6 +79,9 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private static final String NOTE_PRICING_LOCKED = "Gói hiện tại chưa mở máy tính lãi";
     private static final String NOTE_MISSING_COST = "Chưa có giá vốn nên chưa tính được lãi";
     private static final String NOTE_TRIAL_INPUTS = "Giá, giá vốn hoặc chi phí đang là số người bán nhập thử trên màn hình, chưa lưu";
+    private static final String NOTE_ADS_LOCKED = "Gói hiện tại chưa mở dữ liệu quảng cáo";
+    private static final String NOTE_ADS_NO_DATA = "Chưa có số liệu quảng cáo của chiến dịch, hãy nhập báo cáo quảng cáo";
+    private static final String NOTE_ADS_STALE = "Số liệu quảng cáo cập nhật cách đây %d ngày";
     private static final String NOTE_MISSING_SHOP = "Chưa chọn gian hàng nên chưa áp bảng phí";
     private static final String NOTE_MISSING_FEES = "Bảng phí còn thiếu: %s";
     private static final String NOTE_SHORT_HISTORY = "Dữ liệu đơn mới có %d ngày, dưới %d ngày";
@@ -77,6 +98,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private final CostProfileService costProfileService;
     private final ShopService shopService;
     private final OrderService orderService;
+    private final AdCampaignService adCampaignService;
     private final AiGuardrails guardrails;
     private final AiProperties.Context settings;
 
@@ -85,6 +107,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
                                   CostProfileService costProfileService,
                                   ShopService shopService,
                                   OrderService orderService,
+                                  AdCampaignService adCampaignService,
                                   AiGuardrails guardrails,
                                   AiProperties properties) {
         this.productService = productService;
@@ -92,6 +115,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         this.costProfileService = costProfileService;
         this.shopService = shopService;
         this.orderService = orderService;
+        this.adCampaignService = adCampaignService;
         this.guardrails = guardrails;
         this.settings = properties.context();
     }
@@ -102,9 +126,14 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         Builder builder = new Builder(template);
         builder.patchFields.add(AiFallbackAnswerFactoryImpl.SELECTED_TEXT);
 
-        ProductResponse product = request.productId() == null ? null
-            : withInputs(loadProduct(workspaceId, request.productId(), builder), request.priceInputs(), builder);
-        ShopPricingProfile shop = request.shopId() == null ? null : shopService.getPricingProfile(workspaceId, request.shopId());
+        AdCampaignStatsResponse campaign = request.campaignId() == null ? null
+            : loadCampaign(workspaceId, request.campaignId(), builder);
+        UUID productId = request.productId() != null ? request.productId()
+            : campaign == null ? null : campaign.productId();
+        UUID shopId = request.shopId() != null ? request.shopId() : campaign == null ? null : campaign.shopId();
+        ProductResponse product = productId == null ? null
+            : withInputs(loadProduct(workspaceId, productId, builder), request.priceInputs(), builder);
+        ShopPricingProfile shop = shopId == null ? null : shopService.getPricingProfile(workspaceId, shopId);
         if (product != null) {
             addProduct(product, builder);
         }
@@ -119,8 +148,11 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
                 builder.notes.add(NOTE_MISSING_SHOP);
                 builder.finding("shop.missing", WARNING, NOTE_MISSING_SHOP, true, FLOOR_NEEDS_IMPROVEMENT);
             } else {
-                addPricing(workspaceId, product, shop, stats, request.priceInputs(), builder);
+                addPricing(workspaceId, product, shop, stats, request.priceInputs(), campaign, builder);
             }
+        }
+        if (campaign != null) {
+            addCampaign(workspaceId, campaign, builder);
         }
         if (product == null && shop == null) {
             builder.lower(AiConfidence.MEDIUM);
@@ -231,7 +263,8 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     }
 
     private void addPricing(UUID workspaceId, ProductResponse product, ShopPricingProfile shop,
-                            ShopOrderStatsResponse stats, AiPriceInputs inputs, Builder builder) {
+                            ShopOrderStatsResponse stats, AiPriceInputs inputs, AdCampaignStatsResponse campaign,
+                            Builder builder) {
         Optional<CostProfileResponse> costProfile = loadCostProfile(workspaceId, product.id(), shop.shopId(), builder);
         if (costProfile.isEmpty() && builder.pricingLocked) {
             return;
@@ -239,10 +272,12 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         Long shipping = inputs != null && inputs.shippingCost() != null ? inputs.shippingCost()
             : costProfile.map(CostProfileResponse::shippingCost).orElse(null);
         Long adCost = inputs != null && inputs.adCostPerOrder() != null ? inputs.adCostPerOrder()
-            : costProfile.map(CostProfileResponse::adCostPerOrder).orElse(null);
+            : campaignAdCostPerOrder(campaign).orElseGet(() -> costProfile.map(CostProfileResponse::adCostPerOrder)
+                .orElse(null));
         BigDecimal delivered = stats == null ? null : deliveredRate(stats).orElse(null);
         BigDecimal target = inputs != null && inputs.targetMarginPct() != null ? inputs.targetMarginPct()
             : settings.targetMarginPct();
+        builder.targetMarginPct = target;
         PricingResponse pricing = pricingService.calculate(workspaceId,
             pricingRequest(shop.shopId(), product.price(), product.costOfGoods(), shipping, adCost, delivered, target));
         ProfitBreakdown breakdown = pricing.breakdown();
@@ -286,7 +321,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             builder.fact(AiFallbackAnswerFactoryImpl.MARGIN_AT_TARGET, "Biên lãi sau quảng cáo ở giá mục tiêu",
                 scale(atTarget.breakdown().profitAfterAdsPct()), PERCENT, SOURCE_CALCULATOR);
         }
-        addPriceFindings(breakdown, target, builder);
+        addPriceFindings(breakdown, target, campaign != null && builder.template == AiTemplate.ADS_ADVICE, builder);
         if (!pricing.missingFeeTypes().isEmpty()) {
             String missing = NOTE_MISSING_FEES.formatted(pricing.missingFeeTypes().stream()
                 .map(type -> type.toJson())
@@ -297,10 +332,13 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         }
     }
 
-    private void addPriceFindings(ProfitBreakdown breakdown, BigDecimal target, Builder builder) {
+    private void addPriceFindings(ProfitBreakdown breakdown, BigDecimal target, boolean campaignJudgesAds,
+                                  Builder builder) {
         if (breakdown.contributionMargin() <= 0) {
             builder.finding("price.below_breakeven", CRITICAL,
                 "Giá bán chưa bù đủ giá vốn, phí sàn, thuế và vận chuyển", true, FLOOR_RISKY);
+        } else if (campaignJudgesAds) {
+            return;
         } else if (breakdown.profitAfterAds() < 0) {
             builder.finding("price.loss_after_ads", CRITICAL,
                 "Có lãi trước quảng cáo nhưng chi phí quảng cáo mỗi đơn làm lỗ", true, FLOOR_RISKY);
@@ -308,6 +346,116 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             && breakdown.profitAfterAdsPct().compareTo(target) < 0) {
             builder.finding("price.margin_below_target", WARNING,
                 "Biên lãi sau quảng cáo thấp hơn biên mục tiêu", true, FLOOR_NEEDS_IMPROVEMENT);
+        }
+    }
+
+    private AdCampaignStatsResponse loadCampaign(UUID workspaceId, UUID campaignId, Builder builder) {
+        try {
+            return adCampaignService.getStats(workspaceId, campaignId);
+        } catch (FeatureNotAvailableException | FeatureLockedException e) {
+            builder.notes.add(NOTE_ADS_LOCKED);
+            builder.lower(AiConfidence.LOW);
+            return null;
+        }
+    }
+
+    private static Optional<Long> campaignAdCostPerOrder(AdCampaignStatsResponse campaign) {
+        if (campaign == null || campaign.shortWindow().orders() <= 0) {
+            return Optional.empty();
+        }
+        AdWindowStats window = campaign.shortWindow();
+        return Optional.of(BigDecimal.valueOf(window.spend())
+            .divide(BigDecimal.valueOf(window.orders()), 0, RoundingMode.HALF_UP).longValue());
+    }
+
+    private void addCampaign(UUID workspaceId, AdCampaignStatsResponse campaign, Builder builder) {
+        Map<String, Object> object = new LinkedHashMap<>();
+        object.put("name", campaign.name());
+        object.put("channel_ad_type", campaign.channelAdType());
+        object.put("as_of", campaign.asOf() == null ? null : campaign.asOf().toString());
+        builder.objects.put("campaign", object);
+        builder.patchFields.add(CAMPAIGN_TARGET_ROAS);
+        builder.patchFields.add(CAMPAIGN_DAILY_BUDGET);
+        builder.fact(ADS_DAILY_BUDGET, "Ngân sách mỗi ngày", BigDecimal.valueOf(campaign.dailyBudget()), VND, SOURCE_ADS);
+        addWindow(campaign.shortWindow(), "short_window", builder);
+        addWindow(campaign.longWindow(), "long_window", builder);
+        if (campaign.lastDataDaysAgo() != null) {
+            builder.fact("ads.last_data_days_ago", "Số ngày từ lần cập nhật số liệu quảng cáo gần nhất",
+                BigDecimal.valueOf(campaign.lastDataDaysAgo()), DAYS, SOURCE_ADS);
+        }
+        if (campaign.longWindow().daysWithData() == 0) {
+            builder.notes.add(NOTE_ADS_NO_DATA);
+            builder.finding("ads.no_data", WARNING, NOTE_ADS_NO_DATA, true, FLOOR_NEEDS_IMPROVEMENT);
+            builder.lower(AiConfidence.LOW);
+            return;
+        }
+        if (campaign.stale()) {
+            builder.notes.add(NOTE_ADS_STALE.formatted(campaign.lastDataDaysAgo()));
+            builder.finding("ads.stale_data", WARNING, NOTE_ADS_STALE.formatted(campaign.lastDataDaysAgo()), true, null);
+            builder.lower(AiConfidence.MEDIUM);
+        }
+        BigDecimal roas = campaign.shortWindow().roas();
+        Optional<BigDecimal> breakeven = builder.value(BREAKEVEN_ROAS);
+        Optional<BigDecimal> targetRoas = builder.value(TARGET_ROAS);
+        if (roas != null && breakeven.isPresent() && roas.compareTo(breakeven.get()) < 0) {
+            builder.finding("ads.below_breakeven", CRITICAL,
+                "ROAS %d ngày gần nhất thấp hơn ROAS hoà vốn, mỗi đồng quảng cáo đang làm lỗ"
+                    .formatted(campaign.shortWindow().windowDays()), true, FLOOR_RISKY);
+        } else if (roas != null && targetRoas.isPresent() && roas.compareTo(targetRoas.get()) < 0) {
+            builder.finding("ads.below_target", WARNING,
+                "ROAS %d ngày gần nhất có lãi nhưng chưa đạt ROAS mục tiêu".formatted(campaign.shortWindow().windowDays()),
+                true, FLOOR_NEEDS_IMPROVEMENT);
+        } else if (roas != null && breakeven.isPresent() && targetRoas.isEmpty()) {
+            builder.finding("ads.target_unreachable", WARNING,
+                "Biên lãi trước quảng cáo không đủ để đạt biên mục tiêu ở bất kỳ ROAS nào", true,
+                FLOOR_NEEDS_IMPROVEMENT);
+        }
+        builder.fact(ADS_BUDGET_DOWN, "Ngân sách nếu giảm một bước", BigDecimal.valueOf(campaign.budgetScaleDown()),
+            VND, SOURCE_ADS);
+        builder.fact(ADS_BUDGET_UP, "Ngân sách nếu tăng một bước", BigDecimal.valueOf(campaign.budgetScaleUp()), VND,
+            SOURCE_ADS);
+        if (roas != null) {
+            simulate(workspaceId, campaign, campaign.dailyBudget(), roas, builder).ifPresent(profit ->
+                builder.fact(ADS_PROJECTED_PROFIT, "Lãi dự kiến mỗi ngày nếu giữ ngân sách và ROAS hiện tại",
+                    BigDecimal.valueOf(profit), VND, SOURCE_SIMULATION));
+            simulate(workspaceId, campaign, campaign.budgetScaleDown(), roas, builder).ifPresent(profit ->
+                builder.fact(ADS_PROJECTED_PROFIT_DOWN, "Lãi dự kiến mỗi ngày nếu giảm ngân sách, giả định ROAS không đổi",
+                    BigDecimal.valueOf(profit), VND, SOURCE_SIMULATION));
+            simulate(workspaceId, campaign, campaign.budgetScaleUp(), roas, builder).ifPresent(profit ->
+                builder.fact(ADS_PROJECTED_PROFIT_UP, "Lãi dự kiến mỗi ngày nếu tăng ngân sách, giả định ROAS không đổi",
+                    BigDecimal.valueOf(profit), VND, SOURCE_SIMULATION));
+        }
+        targetRoas.flatMap(value -> simulate(workspaceId, campaign, campaign.dailyBudget(), value, builder))
+            .ifPresent(profit -> builder.fact(ADS_PROJECTED_PROFIT_TARGET,
+                "Lãi dự kiến mỗi ngày nếu đạt ROAS mục tiêu với ngân sách hiện tại", BigDecimal.valueOf(profit), VND,
+                SOURCE_SIMULATION));
+    }
+
+    private void addWindow(AdWindowStats window, String suffix, Builder builder) {
+        String days = window.windowDays() + " ngày gần nhất";
+        builder.fact("ads.window_days_" + suffix, "Số ngày của kỳ", BigDecimal.valueOf(window.windowDays()), DAYS,
+            SOURCE_ADS);
+        builder.fact("ads.days_with_data_" + suffix, "Số ngày có số liệu trong " + days,
+            BigDecimal.valueOf(window.daysWithData()), DAYS, SOURCE_ADS);
+        builder.fact("ads.spend_" + suffix, "Chi phí quảng cáo " + days, BigDecimal.valueOf(window.spend()), VND,
+            SOURCE_ADS);
+        builder.fact("ads.gmv_" + suffix, "Doanh thu từ quảng cáo " + days, BigDecimal.valueOf(window.gmv()), VND,
+            SOURCE_ADS);
+        builder.fact("ads.orders_" + suffix, "Số đơn từ quảng cáo " + days, BigDecimal.valueOf(window.orders()), ORDERS,
+            SOURCE_ADS);
+        if (window.roas() != null) {
+            builder.fact("ads.roas_" + suffix, "ROAS " + days, window.roas(), TIMES, SOURCE_ADS);
+        }
+    }
+
+    private Optional<Long> simulate(UUID workspaceId, AdCampaignStatsResponse campaign, long budget, BigDecimal roas,
+                                    Builder builder) {
+        try {
+            AdEconomicsResponse economics = adCampaignService.simulate(workspaceId, new AdSimulationRequest(
+                campaign.productId(), campaign.shopId(), budget, roas, builder.targetMarginPct));
+            return Optional.ofNullable(economics.expectedDailyProfit());
+        } catch (BadRequestException | FeatureNotAvailableException | FeatureLockedException e) {
+            return Optional.empty();
         }
     }
 
@@ -375,6 +523,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         private final List<String> patchFields = new ArrayList<>();
         private AiConfidence ceiling = AiConfidence.HIGH;
         private boolean pricingLocked;
+        private BigDecimal targetMarginPct;
 
         private Builder(AiTemplate template) {
             this.template = template;
@@ -387,6 +536,10 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
 
         private void fact(String key, String label, BigDecimal value, String unit, String source) {
             facts.add(new AiFact(key, label, value, unit, source));
+        }
+
+        private Optional<BigDecimal> value(String key) {
+            return facts.stream().filter(fact -> fact.key().equals(key)).map(AiFact::value).findFirst();
         }
 
         private void lower(AiConfidence limit) {
