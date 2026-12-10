@@ -4,6 +4,7 @@ import omniseller.omniseller_be.common.security.RequiresFeature;
 import omniseller.omniseller_be.common.dto.ApiResponse;
 import omniseller.omniseller_be.order.dto.response.OrderHeaderResponse;
 import omniseller.omniseller_be.order.dto.response.DailyBreakdownResponse;
+import omniseller.omniseller_be.order.dto.response.ReportBreakdownResponse;
 import omniseller.omniseller_be.order.dto.response.ReportSummaryResponse;
 import omniseller.omniseller_be.order.service.OrderService;
 import org.springframework.data.domain.Page;
@@ -33,6 +34,13 @@ public class OrderController {
     @GetMapping("/report-summary")
     public ApiResponse<ReportSummaryResponse> getReportSummary(@PathVariable UUID workspaceId) {
         return ApiResponse.ok(orderService.getReportSummary(workspaceId));
+    }
+
+    @GetMapping("/report-breakdown")
+    public ApiResponse<ReportBreakdownResponse> getReportBreakdown(@PathVariable UUID workspaceId,
+                                                                   @RequestParam(required = false) Integer days,
+                                                                   @RequestParam(required = false) UUID shopId) {
+        return ApiResponse.ok(orderService.getReportBreakdown(workspaceId, days, shopId));
     }
 
     @GetMapping("/daily-breakdown")

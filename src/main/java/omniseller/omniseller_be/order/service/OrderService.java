@@ -4,6 +4,7 @@ import omniseller.omniseller_be.order.dto.response.OrderHeaderResponse;
 import omniseller.omniseller_be.order.dto.response.DailyBreakdownResponse;
 import omniseller.omniseller_be.order.dto.response.ReportSummaryResponse;
 import omniseller.omniseller_be.order.dto.response.ProductOrderLineResponse;
+import omniseller.omniseller_be.order.dto.response.ReportBreakdownResponse;
 import omniseller.omniseller_be.order.dto.response.ShopOrderStatsResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,4 +23,6 @@ public interface OrderService {
     ShopOrderStatsResponse getShopOrderStats(UUID workspaceId, UUID shopId, int days);
 
     List<ProductOrderLineResponse> getRecentLinesForProduct(UUID workspaceId, UUID productId, int limit);
+
+    ReportBreakdownResponse getReportBreakdown(UUID workspaceId, Integer days, UUID shopId);
 }

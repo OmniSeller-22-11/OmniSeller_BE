@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-10.7",
+  "version": "2026-12-10.8",
   "templates": {
     "general_qa": {
       "instruction": "Trả lời câu hỏi của người bán về đối tượng đang chọn, dựa trên dữ liệu shop đi kèm."
@@ -20,7 +20,8 @@
       "requiredMetrics": ["pricing.breakeven_roas", "ads.roas_short_window"]
     },
     "report_explain": {
-      "instruction": "Giải thích con số đang bôi đen bằng các thành phần có trong facts, chỉ ra điểm bất thường và việc nên làm."
+      "instruction": "Giải thích con số đang bôi đen (hoặc chỉ số trong report.focus) chỉ bằng facts của báo cáo. Doanh thu không tính đơn đã huỷ. Phân rã thay đổi doanh thu thành phần do số đơn (report.orders_effect) và phần do giá trị đơn trung bình (report.aov_effect), hai phần này cộng lại đúng bằng report.gmv_change; sau đó nêu kênh và SKU đóng góp nhiều nhất theo report.channel.* và report.sku_*. Nêu từng ngày bất thường trong findings kèm mức thường ngày. Không tự tính thêm số, không dùng lợi nhuận vì báo cáo chưa có số lãi thật. Gợi ý việc nên làm không có patch. Kỳ trước chưa có đơn thì nói rõ chưa so sánh được.",
+      "requiredMetrics": ["report.gmv", "report.orders"]
     },
     "promo_check": {
       "instruction": "Kiểm tra chương trình khuyến mãi bằng facts mô phỏng: lãi từng SKU sau giảm giá (đã tính phần voucher sàn shop chịu), điều kiện đơn tối thiểu, giới hạn lượt và thời gian. Có SKU lỗ thì phải là risky và nêu số SKU lỗ cùng lãi thấp nhất. Nêu rõ từng cảnh báo trong findings. Gợi ý mức giảm chỉ dùng promo.safe_discount_value qua patch field promotion.discount_value, mức giảm tối đa chỉ dùng promo.safe_max_discount qua patch field promotion.max_discount.",

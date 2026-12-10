@@ -19,6 +19,7 @@ import omniseller.omniseller_be.ai.service.implement.AiProviderServiceImpl;
 import omniseller.omniseller_be.common.service.ContentRuleScanner;
 import omniseller.omniseller_be.content.config.ContentRuleConfig;
 import omniseller.omniseller_be.content.service.implement.ContentRuleScannerImpl;
+import omniseller.omniseller_be.order.config.ReportProperties;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -32,6 +33,8 @@ public final class AiTestFixtures {
     public static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     public static final AiGuardrails GUARDRAILS = AiConfig.loadGuardrails(OBJECT_MAPPER);
     public static final ContentRuleScanner SCANNER = new ContentRuleScannerImpl(ContentRuleConfig.load(OBJECT_MAPPER));
+    public static final ReportProperties REPORT = new ReportProperties("Asia/Ho_Chi_Minh", 14, 90, 5, 6,
+        new BigDecimal("3"), new BigDecimal("40"), new BigDecimal("20"), new BigDecimal("50"), new BigDecimal("80"));
 
     private AiTestFixtures() {
     }

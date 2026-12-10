@@ -17,6 +17,7 @@ public record AiInteractionRequest(
     @Valid AiPriceInputs priceInputs,
     UUID campaignId,
     UUID promotionId,
-    @Valid AiListingInputs listingInputs
+    @Valid AiListingInputs listingInputs,
+    @Valid AiReportInputs reportInputs
 ) {
 }

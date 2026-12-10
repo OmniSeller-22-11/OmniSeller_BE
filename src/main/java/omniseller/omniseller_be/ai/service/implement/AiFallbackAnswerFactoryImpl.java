@@ -53,6 +53,12 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
     private static final String LISTING_TEMPLATE = "listing_check";
     private static final String CONTENT_TEMPLATE = "content_check";
     private static final String CONTENT_HIT_COUNT = "content.hit_count";
+    private static final String REPORT_TEMPLATE = "report_explain";
+    private static final List<String> REPORT_METRICS = List.of("report.gmv", "report.orders", "report.aov",
+        "report.gmv_change_pct");
+    private static final String REPORT_CHANNEL_PREFIX = "report.channel.";
+    private static final String REPORT_ANOMALY_PREFIX = "report.anomaly.";
+    private static final String WARNING = "warning";
     private static final String PRODUCT_NAME = "product.name";
     private static final String TITLE_TOO_LONG = "title.too_long";
     private static final List<String> LISTING_CRITERIA = List.of("title", "description", "keywords", "category", "images");
@@ -73,12 +79,23 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
     public AiAnswer build(AiContext context) {
         List<AiAnswerMetric> metrics = summaryMetrics(context);
         AiAnswer candidate = candidate(context, metrics);
+        boolean keepContent = REPORT_TEMPLATE.equals(context.template());
         AiAnswer floored = heaviestFloor(context)
             .filter(finding -> rank(finding.verdictFloor()) > rank(candidate.verdict()))
-            .map(finding -> answer(finding.verdictFloor(), finding.message(),
-                List.of(new AiAnswerReason(finding.message() + ".", finding.code())), metrics, List.of(), List.of()))
+            .map(finding -> keepContent ? raised(candidate, finding)
+                : answer(finding.verdictFloor(), finding.message(),
+                    List.of(new AiAnswerReason(finding.message() + ".", finding.code())), metrics, List.of(), List.of()))
             .orElse(candidate);
         return withFindingReasons(floored, context);
+    }
+
+    private AiAnswer raised(AiAnswer candidate, AiFinding finding) {
+        List<AiAnswerReason> reasons = new ArrayList<>();
+        reasons.add(new AiAnswerReason(finding.message() + ".", finding.code()));
+        candidate.reasons().stream().filter(reason -> !finding.code().equals(reason.evidenceRef()))
+            .limit(guardrails.maxReasons() - 1L).forEach(reasons::add);
+        return new AiAnswer(finding.verdictFloor(), candidate.headline(), reasons, candidate.metrics(),
+            candidate.suggestions(), candidate.confidence(), candidate.ruleRefs(), candidate.followUps());
     }
 
     private AiAnswer withFindingReasons(AiAnswer answer, AiContext context) {
@@ -96,6 +113,12 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
     private AiAnswer candidate(AiContext context, List<AiAnswerMetric> metrics) {
         if (!context.ruleHits().isEmpty()) {
             return bannedPhraseAnswer(context, metrics);
+        }
+        if (REPORT_TEMPLATE.equals(context.template())) {
+            Optional<AiAnswer> report = reportAnswer(context, metrics);
+            if (report.isPresent()) {
+                return report.get();
+            }
         }
         if (CONTENT_TEMPLATE.equals(context.template())) {
             return answer("ok", "Chưa phát hiện vi phạm theo bộ luật nội dung",
@@ -156,6 +179,144 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
         return answer("ok", "Chưa phát hiện vấn đề theo các quy tắc hiện có",
             List.of(new AiAnswerReason("Không có cụm từ bị cấm và dữ liệu hiện có chưa cho thấy rủi ro.", null)),
             metrics, List.of(), List.of());
+    }
+
+    private Optional<AiAnswer> reportAnswer(AiContext context, List<AiAnswerMetric> metrics) {
+        Optional<AiFact> gmv = context.fact(AiContextAssemblerImpl.REPORT_GMV);
+        Optional<AiFact> orders = context.fact(AiContextAssemblerImpl.REPORT_ORDERS);
+        if (gmv.isEmpty() || orders.isEmpty()) {
+            return Optional.empty();
+        }
+        Map<String, Object> report = context.objects().getOrDefault("report", Map.of());
+        String focus = String.valueOf(report.getOrDefault("focus", "gmv"));
+        String days = context.fact("report.days").map(fact -> plain(fact.value())).orElse("");
+        List<AiAnswerReason> reasons = new ArrayList<>();
+        String headline;
+        Optional<AiFact> dayGmv = context.fact("report.day.gmv");
+        if (AiContextAssemblerImpl.METRIC_DAY.equals(focus) && dayGmv.isPresent()) {
+            headline = "Ngày " + report.get("day") + " doanh thu " + money(dayGmv.get().value()) + " từ "
+                + context.fact("report.day.orders").map(fact -> plain(fact.value())).orElse("0") + " đơn";
+            String anomalyCode = REPORT_ANOMALY_PREFIX + report.get("day_iso");
+            boolean flagged = context.findings().stream().anyMatch(finding -> finding.code().equals(anomalyCode));
+            context.fact("report.day.deviation_pct").ifPresent(pct -> reasons.add(new AiAnswerReason(
+                "Ngày này " + (pct.value().signum() < 0 ? "thấp hơn " : "cao hơn ") + percentAbs(pct.value())
+                    + " so với mức thường ngày" + context.fact("report.day.baseline")
+                        .map(baseline -> " " + money(baseline.value())).orElse("") + ".",
+                flagged ? anomalyCode : pct.key())));
+            context.fact("report.day.aov").ifPresent(aov -> reasons.add(new AiAnswerReason(
+                "Giá trị đơn trung bình ngày này là " + money(aov.value()) + ".", aov.key())));
+        } else {
+            Optional<AiFact> pct = context.fact("report.gmv_change_pct");
+            headline = switch (focus) {
+                case "orders" -> "Kỳ " + days + " ngày có " + plain(orders.get().value()) + " đơn"
+                    + context.fact("report.orders_change")
+                        .map(change -> ", " + direction(change.value()) + " " + plain(change.value().abs())
+                            + " đơn so với kỳ trước").orElse("");
+                case "aov" -> "Giá trị đơn trung bình " + context.fact(AiContextAssemblerImpl.REPORT_AOV)
+                    .map(aov -> money(aov.value())).orElse("") + context.fact("report.aov_change")
+                    .map(change -> ", " + direction(change.value()) + " " + money(change.value().abs())
+                        + " so với kỳ trước").orElse("");
+                default -> "Doanh thu " + days + " ngày " + money(gmv.get().value()) + pct
+                    .map(change -> ", " + direction(change.value()) + " " + percentAbs(change.value())
+                        + " so với kỳ trước").orElse("");
+            };
+        }
+        Optional<AiFact> ordersEffect = context.fact("report.orders_effect");
+        Optional<AiFact> ordersChange = context.fact("report.orders_change");
+        if (ordersEffect.isPresent() && ordersChange.isPresent()) {
+            reasons.add(new AiAnswerReason(ordersChange.get().value().signum() == 0 ? "Số đơn không đổi so với kỳ trước."
+                : "Số đơn " + direction(ordersChange.get().value()) + " " + plain(ordersChange.get().value().abs())
+                    + " đơn, làm doanh thu " + direction(ordersEffect.get().value()) + " "
+                    + money(ordersEffect.get().value().abs()) + ".", ordersEffect.get().key()));
+        }
+        Optional<AiFact> aovEffect = context.fact("report.aov_effect");
+        Optional<AiFact> aovChange = context.fact("report.aov_change");
+        if (aovEffect.isPresent() && aovChange.isPresent()) {
+            reasons.add(new AiAnswerReason(aovEffect.get().value().signum() == 0
+                ? "Giá trị đơn trung bình gần như không đổi so với kỳ trước."
+                : "Giá trị đơn trung bình " + direction(aovChange.get().value()) + " " + money(aovChange.get().value().abs())
+                    + ", làm doanh thu " + direction(aovEffect.get().value()) + " " + money(aovEffect.get().value().abs())
+                    + ".", aovEffect.get().key()));
+        }
+        if (ordersEffect.isEmpty() && orders.get().value().signum() > 0) {
+            reasons.add(new AiAnswerReason("Kỳ trước chưa có đơn nên chưa so sánh được.", orders.get().key()));
+        }
+        channelReason(context, report).ifPresent(reasons::add);
+        context.fact("report.sku_1.share_pct").ifPresent(share -> reasons.add(new AiAnswerReason(
+            "SKU " + skuLabel(report) + " đóng góp " + percentAbs(share.value()) + " doanh thu.", share.key())));
+        if (orders.get().value().signum() == 0) {
+            reasons.add(new AiAnswerReason("Kỳ này chưa có đơn nào.", orders.get().key()));
+        }
+        List<AiAnswerReason> limited = reasons.stream().limit(guardrails.maxReasons()).toList();
+        List<AiAnswerSuggestion> suggestions = new ArrayList<>();
+        boolean anomalyDrop = context.findings().stream().anyMatch(finding ->
+            finding.code().startsWith(REPORT_ANOMALY_PREFIX) && WARNING.equals(finding.severity()));
+        if (anomalyDrop) {
+            suggestions.add(new AiAnswerSuggestion("Xem lại ngày doanh thu giảm bất thường",
+                "Đối chiếu tồn kho, giá bán, quảng cáo và trạng thái gian hàng của ngày đó với các ngày bình thường.",
+                List.of(), null));
+        } else if (context.findings().stream().anyMatch(finding -> "report.gmv_drop".equals(finding.code()))) {
+            suggestions.add(new AiAnswerSuggestion("Tìm phần doanh thu bị giảm",
+                "So từng kênh và từng SKU giữa hai kỳ để biết phần giảm đến từ đâu trước khi chỉnh giá hay quảng cáo.",
+                List.of(), null));
+        }
+        return Optional.of(answer("ok", headline, limited, metrics, suggestions, List.of()));
+    }
+
+    private static Optional<AiAnswerReason> channelReason(AiContext context, Map<String, Object> report) {
+        Optional<AiFact> biggest = context.facts().stream()
+            .filter(fact -> fact.key().startsWith(REPORT_CHANNEL_PREFIX) && fact.key().endsWith(".gmv_change"))
+            .filter(fact -> fact.value().signum() != 0)
+            .max(Comparator.comparing(fact -> fact.value().abs()));
+        if (biggest.isPresent()) {
+            String channel = channelOf(biggest.get().key(), ".gmv_change");
+            String share = context.fact(REPORT_CHANNEL_PREFIX + channel + ".share_pct")
+                .map(fact -> ", chiếm " + percentAbs(fact.value()) + " doanh thu").orElse("");
+            return Optional.of(new AiAnswerReason("Kênh " + channelLabel(report, channel) + " "
+                + direction(biggest.get().value()) + " " + money(biggest.get().value().abs()) + " so với kỳ trước"
+                + share + ".", biggest.get().key()));
+        }
+        return context.facts().stream()
+            .filter(fact -> fact.key().startsWith(REPORT_CHANNEL_PREFIX) && fact.key().endsWith(".share_pct"))
+            .filter(fact -> fact.value().signum() > 0)
+            .max(Comparator.comparing(AiFact::value))
+            .map(fact -> new AiAnswerReason("Kênh " + channelLabel(report, channelOf(fact.key(), ".share_pct"))
+                + " chiếm " + percentAbs(fact.value()) + " doanh thu.", fact.key()));
+    }
+
+    private static String channelOf(String key, String suffix) {
+        return key.substring(REPORT_CHANNEL_PREFIX.length(), key.length() - suffix.length());
+    }
+
+    private static String channelLabel(Map<String, Object> report, String channel) {
+        if (report.get("channels") instanceof List<?> channels) {
+            for (Object item : channels) {
+                if (item instanceof Map<?, ?> map && channel.equals(map.get("channel"))) {
+                    return String.valueOf(map.get("label"));
+                }
+            }
+        }
+        return AiContextAssemblerImpl.channelLabel(channel);
+    }
+
+    private static String skuLabel(Map<String, Object> report) {
+        if (report.get("skus") instanceof List<?> skus && !skus.isEmpty() && skus.getFirst() instanceof Map<?, ?> top) {
+            Object sku = top.get("sku");
+            return String.valueOf(sku != null ? sku : top.get("name"));
+        }
+        return "đứng đầu";
+    }
+
+    private static String direction(BigDecimal value) {
+        return value.signum() > 0 ? "tăng" : value.signum() < 0 ? "giảm" : "không đổi";
+    }
+
+    private static String money(BigDecimal value) {
+        return VietnameseNumbers.format(value) + CURRENCY;
+    }
+
+    private static String percentAbs(BigDecimal value) {
+        return VietnameseNumbers.format(value.abs()) + "%";
     }
 
     private static Optional<AiFinding> heaviestFloor(AiContext context) {
@@ -434,6 +595,9 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
         List<String> keys = new ArrayList<>(SUMMARY_METRICS);
         if (CONTENT_TEMPLATE.equals(context.template())) {
             keys.addFirst(CONTENT_HIT_COUNT);
+        }
+        if (REPORT_TEMPLATE.equals(context.template())) {
+            keys.addAll(0, REPORT_METRICS);
         }
         for (String key : keys) {
             context.fact(key).ifPresent(fact ->

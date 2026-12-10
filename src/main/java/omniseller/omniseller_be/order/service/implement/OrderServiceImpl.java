@@ -5,7 +5,12 @@ import omniseller.omniseller_be.order.dto.response.DailyBreakdownResponse;
 import omniseller.omniseller_be.order.dto.response.ReportSummaryResponse;
 import omniseller.omniseller_be.order.dto.response.ShopOrderStatsResponse;
 import omniseller.omniseller_be.order.dto.response.ProductOrderLineResponse;
+import omniseller.omniseller_be.common.exception.BadRequestException;
 import omniseller.omniseller_be.common.exception.NotFoundException;
+import omniseller.omniseller_be.order.config.ReportProperties;
+import omniseller.omniseller_be.order.dto.ReportRawData;
+import omniseller.omniseller_be.order.dto.response.ReportBreakdownResponse;
+import omniseller.omniseller_be.order.service.ReportBreakdownCalculator;
 import omniseller.omniseller_be.order.entity.OrderHeader;
 import omniseller.omniseller_be.order.repository.OrderHeaderRepository;
 import omniseller.omniseller_be.order.repository.OrderLineRepository;
@@ -32,21 +37,70 @@ import java.util.UUID;
 public class OrderServiceImpl implements OrderService {
 
     private static final long SECONDS_PER_DAY = 86_400L;
+    private static final String REPORT_FEATURE = "report";
+    private static final String INVALID_DAYS = "Số ngày báo cáo phải từ 1 đến %d";
 
     private final OrderHeaderRepository orderHeaderRepository;
     private final OrderLineRepository orderLineRepository;
     private final ShopRepository shopRepository;
     private final FeatureGateService featureGateService;
+    private final ReportBreakdownCalculator reportBreakdownCalculator;
+    private final ReportProperties reportProperties;
 
     @Autowired
     public OrderServiceImpl(OrderHeaderRepository orderHeaderRepository,
                             OrderLineRepository orderLineRepository,
                             ShopRepository shopRepository,
-                            FeatureGateService featureGateService) {
+                            FeatureGateService featureGateService,
+                            ReportBreakdownCalculator reportBreakdownCalculator,
+                            ReportProperties reportProperties) {
         this.orderHeaderRepository = orderHeaderRepository;
         this.orderLineRepository = orderLineRepository;
         this.shopRepository = shopRepository;
         this.featureGateService = featureGateService;
+        this.reportBreakdownCalculator = reportBreakdownCalculator;
+        this.reportProperties = reportProperties;
+    }
+
+    @Override
+    public ReportBreakdownResponse getReportBreakdown(UUID workspaceId, Integer days, UUID shopId) {
+        featureGateService.requireFeature(workspaceId, REPORT_FEATURE);
+        int period = days == null ? reportProperties.defaultDays() : days;
+        if (period < 1 || period > reportProperties.maxDays()) {
+            throw new BadRequestException(INVALID_DAYS.formatted(reportProperties.maxDays()));
+        }
+        List<Shop> shops = shopId == null ? shopRepository.findByWorkspaceId(workspaceId)
+            : List.of(shopRepository.findByIdAndWorkspaceId(shopId, workspaceId)
+                .orElseThrow(() -> new NotFoundException("Shop not found")));
+        ZoneId zone = ZoneId.of(reportProperties.zone());
+        LocalDate to = LocalDate.now(zone);
+        LocalDate from = to.minusDays(period - 1L);
+        LocalDate previousFrom = from.minusDays(period);
+        List<ReportRawData.ShopInfo> shopInfos = shops.stream()
+            .map(shop -> new ReportRawData.ShopInfo(shop.getId(), shop.getChannel().toJson(), shop.getShopName()))
+            .toList();
+        if (shops.isEmpty()) {
+            return reportBreakdownCalculator.calculate(new ReportRawData(from, to, period, shopId, shopInfos, List.of(),
+                List.of()));
+        }
+        UUID[] shopIds = shops.stream().map(Shop::getId).toArray(UUID[]::new);
+        Instant start = previousFrom.atStartOfDay(zone).toInstant();
+        Instant split = from.atStartOfDay(zone).toInstant();
+        Instant end = to.plusDays(1).atStartOfDay(zone).toInstant();
+        List<ReportRawData.DailyShopRow> daily = orderHeaderRepository
+            .aggregateDailyByShop(shopIds, start, end, reportProperties.zone()).stream()
+            .map(row -> new ReportRawData.DailyShopRow(toLocalDate(row[0]), (UUID) row[1], number(row[2]),
+                number(row[3]), number(row[4]), number(row[5])))
+            .toList();
+        List<ReportRawData.SkuRow> skus = orderLineRepository.aggregateSkuRevenue(shopIds, start, split, end).stream()
+            .map(row -> new ReportRawData.SkuRow((UUID) row[0], (String) row[1], (String) row[2],
+                Boolean.TRUE.equals(row[3]), number(row[4]), number(row[5])))
+            .toList();
+        return reportBreakdownCalculator.calculate(new ReportRawData(from, to, period, shopId, shopInfos, daily, skus));
+    }
+
+    private static LocalDate toLocalDate(Object value) {
+        return value instanceof LocalDate date ? date : ((java.sql.Date) value).toLocalDate();
     }
 
     @Override

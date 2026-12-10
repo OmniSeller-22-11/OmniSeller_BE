@@ -15,7 +15,10 @@ import omniseller.omniseller_be.ai.dto.request.AiInteractionRequest;
 import omniseller.omniseller_be.ai.dto.request.AiPriceInputs;
 import omniseller.omniseller_be.ai.service.implement.AiContextAssemblerImpl;
 import omniseller.omniseller_be.common.service.FeatureGateService;
+import omniseller.omniseller_be.ai.dto.request.AiReportInputs;
+import omniseller.omniseller_be.order.dto.ReportRawData;
 import omniseller.omniseller_be.order.dto.response.ShopOrderStatsResponse;
+import omniseller.omniseller_be.order.service.implement.ReportBreakdownCalculatorImpl;
 import omniseller.omniseller_be.order.service.OrderService;
 import omniseller.omniseller_be.product.config.ListingRulesConfig;
 import omniseller.omniseller_be.product.dto.FeeLine;
@@ -53,6 +56,7 @@ import omniseller.omniseller_be.workspace.repository.WorkspaceRepository;
 import org.springframework.data.domain.PageImpl;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -81,6 +85,9 @@ public final class AiEvalContextFactory {
     private static final String ZONE = "Asia/Ho_Chi_Minh";
     public static final AdsProperties ADS = new AdsProperties(ZONE, 7, 30, 30, 3, 20, 1000, BigDecimal.TEN);
     public static final ListingRules LISTING_RULES = ListingRulesConfig.load(AiTestFixtures.OBJECT_MAPPER);
+    public static final LocalDate REPORT_TODAY = LocalDate.of(2026, 12, 10);
+    private static final ReportBreakdownCalculatorImpl REPORT_CALCULATOR =
+        new ReportBreakdownCalculatorImpl(AiTestFixtures.REPORT);
     public static final PromotionProperties PROMOTIONS = new PromotionProperties(200, 31, 50, 3, 1000, BigDecimal.TEN);
 
     private AiEvalContextFactory() {
@@ -130,7 +137,12 @@ public final class AiEvalContextFactory {
         AiContextAssemblerImpl assembler = new AiContextAssemblerImpl(productService, pricingService,
             costProfileService, shopService, orderService, adCampaignService, promotionService,
             new ListingCheckServiceImpl(productService, LISTING_RULES), AiTestFixtures.SCANNER, AiTestFixtures.GUARDRAILS,
-            AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
+            AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"), AiTestFixtures.REPORT);
+        JsonNode reportSpec = spec.path("report");
+        if (present(reportSpec)) {
+            when(orderService.getReportBreakdown(any(), any(), any()))
+                .thenReturn(REPORT_CALCULATOR.calculate(reportData(reportSpec)));
+        }
         boolean hasCampaign = present(spec.path("campaign"));
         AiInteractionRequest request = new AiInteractionRequest(
             hasProduct && !hasCampaign && (!hasPromotion || spec.path("productFocus").asBoolean(false)) ? PRODUCT_ID : null,
@@ -143,7 +155,8 @@ public final class AiEvalContextFactory {
             priceInputs(spec.path("priceInputs")),
             hasCampaign ? CAMPAIGN_ID : null,
             hasPromotion ? PROMOTION_ID : null,
-            null);
+            null,
+            reportInputs(reportSpec));
         return assembler.assemble(WORKSPACE_ID, request);
     }
 
@@ -251,6 +264,66 @@ public final class AiEvalContextFactory {
         promotion.setStatus(PromotionStatus.valueOf(status.toUpperCase(Locale.ROOT)));
         promotion.setCreatedAt(Instant.now());
         return promotion;
+    }
+
+    public static ReportRawData reportData(JsonNode report) {
+        int days = report.path("days").asInt(7);
+        LocalDate from = REPORT_TODAY.minusDays(days - 1L);
+        LocalDate previousFrom = from.minusDays(days);
+        List<ReportRawData.ShopInfo> shops = new ArrayList<>();
+        List<ReportRawData.DailyShopRow> rows = new ArrayList<>();
+        Iterator<Map.Entry<String, JsonNode>> channels = report.path("channels").fields();
+        while (channels.hasNext()) {
+            Map.Entry<String, JsonNode> channel = channels.next();
+            UUID shopId = UUID.nameUUIDFromBytes(channel.getKey().getBytes(StandardCharsets.UTF_8));
+            shops.add(new ReportRawData.ShopInfo(shopId, channel.getKey(), channel.getKey()));
+            JsonNode previous = channel.getValue().path("previous");
+            JsonNode current = channel.getValue().path("current");
+            long cancelled = channel.getValue().path("cancelled").asLong(0);
+            for (int day = 0; day < days; day++) {
+                rows.add(dayRow(previousFrom.plusDays(day), shopId, previous.path(0).asLong(), previous.path(1).asLong(), 0));
+                long orders = current.path(0).asLong();
+                long aov = current.path(1).asLong();
+                for (JsonNode override : channel.getValue().path("overrides")) {
+                    if (dayIndex(override.path("day").asInt(), days) == day) {
+                        orders = override.path("orders").asLong(orders);
+                        aov = override.path("aov").asLong(aov);
+                    }
+                }
+                rows.add(dayRow(from.plusDays(day), shopId, orders, aov, cancelled * current.path(1).asLong()));
+            }
+        }
+        List<ReportRawData.SkuRow> skus = new ArrayList<>();
+        for (JsonNode sku : report.path("skus")) {
+            UUID productId = UUID.nameUUIDFromBytes(sku.path("sku").asText().getBytes(StandardCharsets.UTF_8));
+            skus.add(new ReportRawData.SkuRow(productId, sku.path("sku").asText(), sku.path("name").asText(), true,
+                sku.path("quantity").asLong(1), sku.path("current").asLong()));
+            if (sku.path("previous").asLong() > 0) {
+                skus.add(new ReportRawData.SkuRow(productId, sku.path("sku").asText(), sku.path("name").asText(), false,
+                    sku.path("quantity").asLong(1), sku.path("previous").asLong()));
+            }
+        }
+        return new ReportRawData(from, REPORT_TODAY, days, null, shops, rows, skus);
+    }
+
+    private static ReportRawData.DailyShopRow dayRow(LocalDate date, UUID shopId, long orders, long aov,
+                                                     long cancelledGmv) {
+        return new ReportRawData.DailyShopRow(date, shopId, orders, orders * aov, aov == 0 ? 0 : cancelledGmv / aov,
+            cancelledGmv);
+    }
+
+    private static int dayIndex(int day, int days) {
+        return day < 0 ? days + day : day;
+    }
+
+    private static AiReportInputs reportInputs(JsonNode report) {
+        if (!present(report)) {
+            return null;
+        }
+        int days = report.path("days").asInt(7);
+        LocalDate date = report.has("focusDay")
+            ? REPORT_TODAY.minusDays(days - 1L).plusDays(dayIndex(report.path("focusDay").asInt(), days)) : null;
+        return new AiReportInputs(days, report.path("metric").asText(null), date);
     }
 
     private static AiPriceInputs priceInputs(JsonNode inputs) {

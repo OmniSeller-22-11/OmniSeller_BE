@@ -68,7 +68,7 @@ class AiContextAssemblerTest {
             orderService, adCampaignService, promotionService,
             new ListingCheckServiceImpl(productService, ListingRulesConfig.load(AiTestFixtures.OBJECT_MAPPER)),
             AiTestFixtures.SCANNER, AiTestFixtures.GUARDRAILS,
-            AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
+            AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"), AiTestFixtures.REPORT);
         when(shopService.getPricingProfile(WORKSPACE_ID, SHOP_ID)).thenReturn(
             new ShopPricingProfile(SHOP_ID, Channel.SHOPEE, ShopType.NORMAL, BusinessEntity.HOUSEHOLD));
     }
@@ -189,7 +189,7 @@ class AiContextAssemblerTest {
 
     private static AiInteractionRequest request(String template, String selected) {
         return new AiInteractionRequest(PRODUCT_ID, SHOP_ID, "Bình giữ nhiệt • Shopee", selected, "Ổn chưa?", template,
-            "product_edit", null, null, null, null);
+            "product_edit", null, null, null, null, null);
     }
 
     private static ProductResponse product(Long cost) {

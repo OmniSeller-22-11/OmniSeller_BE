@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,4 +23,26 @@ public interface OrderLineRepository extends JpaRepository<OrderLine, UUID> {
         """, nativeQuery = true)
     List<Object[]> findRecentLinesForProduct(@Param("productId") UUID productId, @Param("shopIds") UUID[] shopIds,
                                              @Param("limit") int limit);
+
+    @Query(value = """
+        SELECT pl.product_id,
+               MAX(COALESCE(p.sku, pl.external_sku)),
+               MAX(COALESCE(p.name, l.product_name)),
+               h.ordered_at >= :split AS current_period,
+               CAST(SUM(l.quantity) AS BIGINT),
+               CAST(SUM(l.quantity * l.unit_price) AS BIGINT)
+          FROM order_line l
+          JOIN order_header h ON h.id = l.order_id
+          LEFT JOIN product_listing pl ON pl.id = l.product_listing_id
+          LEFT JOIN product p ON p.id = pl.product_id
+         WHERE h.shop_id = ANY(:shopIds)
+           AND h.ordered_at >= :startInclusive
+           AND h.ordered_at <  :endExclusive
+           AND h.status <> 'cancelled'
+         GROUP BY pl.product_id, CASE WHEN pl.product_id IS NULL THEN l.product_name END, current_period
+        """, nativeQuery = true)
+    List<Object[]> aggregateSkuRevenue(@Param("shopIds") UUID[] shopIds,
+                                       @Param("startInclusive") Instant startInclusive,
+                                       @Param("split") Instant split,
+                                       @Param("endExclusive") Instant endExclusive);
 }

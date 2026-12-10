@@ -14,15 +14,23 @@ import omniseller.omniseller_be.ai.dto.context.AiRuleHit;
 import omniseller.omniseller_be.ai.dto.request.AiInteractionRequest;
 import omniseller.omniseller_be.ai.dto.request.AiListingInputs;
 import omniseller.omniseller_be.ai.dto.request.AiPriceInputs;
+import omniseller.omniseller_be.ai.dto.request.AiReportInputs;
 import omniseller.omniseller_be.ai.enums.AiConfidence;
 import omniseller.omniseller_be.ai.enums.AiTemplate;
 import omniseller.omniseller_be.ai.service.AiContextAssembler;
+import omniseller.omniseller_be.ai.support.VietnameseNumbers;
 import omniseller.omniseller_be.common.dto.ContentRuleHit;
 import omniseller.omniseller_be.common.dto.ContentRulePackInfo;
 import omniseller.omniseller_be.common.exception.BadRequestException;
 import omniseller.omniseller_be.common.exception.FeatureLockedException;
 import omniseller.omniseller_be.common.exception.FeatureNotAvailableException;
 import omniseller.omniseller_be.common.service.ContentRuleScanner;
+import omniseller.omniseller_be.order.config.ReportProperties;
+import omniseller.omniseller_be.order.dto.response.ReportAnomaly;
+import omniseller.omniseller_be.order.dto.response.ReportBreakdownResponse;
+import omniseller.omniseller_be.order.dto.response.ReportChannelSlice;
+import omniseller.omniseller_be.order.dto.response.ReportDailyPoint;
+import omniseller.omniseller_be.order.dto.response.ReportSkuSlice;
 import omniseller.omniseller_be.order.dto.response.ShopOrderStatsResponse;
 import omniseller.omniseller_be.order.service.OrderService;
 import omniseller.omniseller_be.product.dto.ProfitBreakdown;
@@ -48,6 +56,8 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -127,6 +137,22 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private static final String INFO = "info";
     private static final String FLOOR_RISKY = "risky";
     private static final String FLOOR_NEEDS_IMPROVEMENT = "needs_improvement";
+    private static final String SOURCE_REPORT = "order_report";
+    private static final String NOTE_REPORT_LOCKED = "Gói hiện tại chưa mở báo cáo";
+    private static final String NOTE_REPORT_EMPTY = "Kỳ này chưa có đơn nào";
+    private static final String NOTE_REPORT_NO_PREVIOUS = "Kỳ trước chưa có đơn nên chưa so sánh được";
+    static final String REPORT_GMV = "report.gmv";
+    static final String REPORT_ORDERS = "report.orders";
+    static final String REPORT_AOV = "report.aov";
+    static final String METRIC_DAY = "day";
+    private static final Set<String> REPORT_METRICS = Set.of("gmv", "orders", "aov", METRIC_DAY);
+    private static final String METRIC_GMV = "gmv";
+    private static final String DROP = "drop";
+    private static final DateTimeFormatter DAY_FORMAT = DateTimeFormatter.ofPattern("d/M");
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("d/M/yyyy");
+    private static final Map<String, String> CHANNEL_LABELS = Map.of("shopee", "Shopee", "tiktok_shop", "TikTok Shop",
+        "website", "Website", "lazada", "Lazada");
+    private static final String OTHER_CHANNEL = "Kênh khác";
     private static final Set<AiTemplate> PRICE_TEMPLATES =
         Set.of(AiTemplate.PRICE_ADVICE, AiTemplate.ADS_ADVICE, AiTemplate.PROMO_CHECK);
 
@@ -139,6 +165,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private final PromotionService promotionService;
     private final ListingCheckService listingCheckService;
     private final ContentRuleScanner contentRuleScanner;
+    private final ReportProperties reportProperties;
     private final AiGuardrails guardrails;
     private final AiProperties.Context settings;
 
@@ -152,7 +179,8 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
                                   ListingCheckService listingCheckService,
                                   ContentRuleScanner contentRuleScanner,
                                   AiGuardrails guardrails,
-                                  AiProperties properties) {
+                                  AiProperties properties,
+                                  ReportProperties reportProperties) {
         this.productService = productService;
         this.pricingService = pricingService;
         this.costProfileService = costProfileService;
@@ -164,6 +192,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         this.contentRuleScanner = contentRuleScanner;
         this.guardrails = guardrails;
         this.settings = properties.context();
+        this.reportProperties = reportProperties;
     }
 
     @Override
@@ -206,6 +235,9 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         }
         if (request.promotionId() != null) {
             addPromotion(workspaceId, request.promotionId(), request.shopId(), productId, builder);
+        }
+        if (template == AiTemplate.REPORT_EXPLAIN || request.reportInputs() != null) {
+            addReport(workspaceId, request.reportInputs(), shopId, builder);
         }
         if (product == null && shop == null) {
             builder.lower(AiConfidence.MEDIUM);
@@ -572,6 +604,202 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             builder.finding("content." + code, hit.severity(),
                 "Cụm \"%s\" vi phạm: %s (%s)".formatted(hit.matched(), hit.reason(), hit.source()), false, floor);
         });
+    }
+
+    private void addReport(UUID workspaceId, AiReportInputs inputs, UUID shopId, Builder builder) {
+        ReportBreakdownResponse report;
+        try {
+            report = orderService.getReportBreakdown(workspaceId, inputs == null ? null : inputs.days(), shopId);
+        } catch (BadRequestException e) {
+            builder.notes.add(e.getMessage());
+            builder.lower(AiConfidence.LOW);
+            return;
+        } catch (FeatureNotAvailableException | FeatureLockedException e) {
+            builder.notes.add(NOTE_REPORT_LOCKED);
+            builder.lower(AiConfidence.LOW);
+            return;
+        }
+        String metric = inputs != null && inputs.metric() != null && REPORT_METRICS.contains(inputs.metric())
+            ? inputs.metric() : METRIC_GMV;
+        LocalDate focusDate = inputs == null ? null : inputs.date();
+        Map<String, Object> object = new LinkedHashMap<>();
+        object.put("from", report.from().format(DATE_FORMAT));
+        object.put("to", report.to().format(DATE_FORMAT));
+        object.put("previous_from", report.previousFrom().format(DATE_FORMAT));
+        object.put("previous_to", report.previousTo().format(DATE_FORMAT));
+        object.put("focus", focusDate != null ? METRIC_DAY : metric);
+        object.put("revenue_definition", "Doanh thu là tổng giá trị đơn không tính đơn đã huỷ");
+        object.put("channels", report.channels().stream().map(channel -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("channel", channel.channel());
+            item.put("label", channelLabel(channel.channel()));
+            return item;
+        }).toList());
+        object.put("skus", report.skus().stream().map(sku -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("rank", sku.rank());
+            item.put("sku", sku.sku());
+            item.put("name", sku.name());
+            return item;
+        }).toList());
+        builder.objects.put("report", object);
+
+        builder.fact("report.days", "Số ngày của kỳ", BigDecimal.valueOf(report.days()), DAYS, SOURCE_REPORT);
+        builder.fact(REPORT_GMV, "Doanh thu kỳ này", BigDecimal.valueOf(report.current().gmv()), VND, SOURCE_REPORT);
+        builder.fact(REPORT_ORDERS, "Số đơn kỳ này", BigDecimal.valueOf(report.current().orders()), ORDERS,
+            SOURCE_REPORT);
+        builder.fact(REPORT_AOV, "Giá trị đơn trung bình kỳ này", BigDecimal.valueOf(report.current().aov()), VND,
+            SOURCE_REPORT);
+        builder.fact("report.cancelled_orders", "Số đơn đã huỷ kỳ này",
+            BigDecimal.valueOf(report.current().cancelledOrders()), ORDERS, SOURCE_REPORT);
+        if (report.current().orders() == 0) {
+            builder.notes.add(NOTE_REPORT_EMPTY);
+            builder.lower(AiConfidence.LOW);
+        }
+        if (report.previous().orders() > 0) {
+            builder.fact("report.previous_gmv", "Doanh thu kỳ trước", BigDecimal.valueOf(report.previous().gmv()), VND,
+                SOURCE_REPORT);
+            builder.fact("report.previous_orders", "Số đơn kỳ trước", BigDecimal.valueOf(report.previous().orders()),
+                ORDERS, SOURCE_REPORT);
+            builder.fact("report.previous_aov", "Giá trị đơn trung bình kỳ trước",
+                BigDecimal.valueOf(report.previous().aov()), VND, SOURCE_REPORT);
+            builder.fact("report.gmv_change", "Doanh thu thay đổi so với kỳ trước",
+                BigDecimal.valueOf(report.change().gmvChange()), VND, SOURCE_REPORT);
+            if (report.change().gmvChangePct() != null) {
+                builder.fact("report.gmv_change_pct", "Doanh thu thay đổi so với kỳ trước (%)",
+                    report.change().gmvChangePct(), PERCENT, SOURCE_REPORT);
+            }
+            builder.fact("report.orders_change", "Số đơn thay đổi so với kỳ trước",
+                BigDecimal.valueOf(report.change().ordersChange()), ORDERS, SOURCE_REPORT);
+            builder.fact("report.aov_change", "Giá trị đơn trung bình thay đổi so với kỳ trước",
+                BigDecimal.valueOf(report.change().aovChange()), VND, SOURCE_REPORT);
+            builder.fact("report.orders_effect", "Phần doanh thu thay đổi do số đơn",
+                BigDecimal.valueOf(report.change().ordersEffect()), VND, SOURCE_REPORT);
+            builder.fact("report.aov_effect", "Phần doanh thu thay đổi do giá trị đơn trung bình",
+                BigDecimal.valueOf(report.change().aovEffect()), VND, SOURCE_REPORT);
+            addReportDrop(report, builder);
+        } else if (report.current().orders() > 0) {
+            builder.notes.add(NOTE_REPORT_NO_PREVIOUS);
+        }
+        addReportChannels(report, builder);
+        for (ReportSkuSlice sku : report.skus()) {
+            String key = "report.sku_" + sku.rank();
+            String name = sku.sku() == null ? sku.name() : sku.sku() + " " + sku.name();
+            builder.fact(key + ".gmv", "Doanh thu SKU " + name, BigDecimal.valueOf(sku.gmv()), VND, SOURCE_REPORT);
+            builder.fact(key + ".quantity", "Số lượng bán SKU " + name, BigDecimal.valueOf(sku.quantity()), UNITS,
+                SOURCE_REPORT);
+            builder.fact(key + ".share_pct", "Tỷ trọng doanh thu SKU " + name, sku.sharePct(), PERCENT, SOURCE_REPORT);
+            if (report.previous().orders() > 0) {
+                builder.fact(key + ".gmv_change", "Doanh thu SKU " + name + " thay đổi so với kỳ trước",
+                    BigDecimal.valueOf(sku.gmvChange()), VND, SOURCE_REPORT);
+            }
+        }
+        if (report.remainder().otherSkuCount() > 0) {
+            builder.fact("report.other_skus_gmv", "Doanh thu các SKU còn lại",
+                BigDecimal.valueOf(report.remainder().otherGmv()), VND, SOURCE_REPORT);
+        }
+        if (report.remainder().orderAdjustment() != 0) {
+            builder.fact("report.order_adjustment", "Chênh lệch giữa tổng đơn và tiền hàng (phí vận chuyển, giảm giá cấp đơn)",
+                BigDecimal.valueOf(report.remainder().orderAdjustment()), VND, SOURCE_REPORT);
+        }
+        addReportAnomalies(report, builder);
+        if (focusDate != null) {
+            addReportDay(report, focusDate, builder);
+        }
+    }
+
+    private void addReportDrop(ReportBreakdownResponse report, Builder builder) {
+        BigDecimal pct = report.change().gmvChangePct();
+        if (pct == null || pct.signum() >= 0) {
+            return;
+        }
+        String message = "Doanh thu giảm %s%% so với kỳ trước".formatted(VietnameseNumbers.format(pct.abs()));
+        if (pct.abs().compareTo(reportProperties.dropRiskyPct()) >= 0) {
+            builder.finding("report.gmv_drop", CRITICAL, message, false, FLOOR_RISKY);
+        } else if (pct.abs().compareTo(reportProperties.dropWarningPct()) >= 0) {
+            builder.finding("report.gmv_drop", WARNING, message, false, FLOOR_NEEDS_IMPROVEMENT);
+        }
+    }
+
+    private void addReportChannels(ReportBreakdownResponse report, Builder builder) {
+        List<ReportChannelSlice> selling = report.channels().stream().filter(channel -> channel.gmv() > 0).toList();
+        for (ReportChannelSlice channel : report.channels()) {
+            String key = "report.channel." + channel.channel();
+            String label = channelLabel(channel.channel());
+            builder.fact(key + ".gmv", "Doanh thu kênh " + label, BigDecimal.valueOf(channel.gmv()), VND,
+                SOURCE_REPORT);
+            builder.fact(key + ".orders", "Số đơn kênh " + label, BigDecimal.valueOf(channel.orders()), ORDERS,
+                SOURCE_REPORT);
+            builder.fact(key + ".share_pct", "Tỷ trọng doanh thu kênh " + label, channel.sharePct(), PERCENT,
+                SOURCE_REPORT);
+            if (report.previous().orders() > 0) {
+                builder.fact(key + ".gmv_change", "Doanh thu kênh " + label + " thay đổi so với kỳ trước",
+                    BigDecimal.valueOf(channel.gmvChange()), VND, SOURCE_REPORT);
+            }
+        }
+        if (selling.size() > 1 && selling.getFirst().sharePct().compareTo(reportProperties.channelConcentrationPct()) >= 0) {
+            ReportChannelSlice top = selling.getFirst();
+            builder.finding("report.channel_concentration", INFO, "Kênh %s chiếm %s%% doanh thu".formatted(
+                channelLabel(top.channel()), VietnameseNumbers.format(top.sharePct())), false, null);
+        }
+    }
+
+    private void addReportAnomalies(ReportBreakdownResponse report, Builder builder) {
+        builder.fact("report.anomaly_count", "Số ngày bất thường trong kỳ", BigDecimal.valueOf(report.anomalies().size()),
+            DAYS, SOURCE_REPORT);
+        int index = 0;
+        for (ReportAnomaly anomaly : report.anomalies()) {
+            index++;
+            String key = "report.anomaly_" + index;
+            boolean gmv = METRIC_GMV.equals(anomaly.metric());
+            String unit = gmv ? VND : ORDERS;
+            String what = gmv ? "doanh thu" : "số đơn";
+            String day = anomaly.date().format(DAY_FORMAT);
+            builder.fact(key + ".value", "Ngày " + day + ": " + what, BigDecimal.valueOf(anomaly.value()), unit,
+                SOURCE_REPORT);
+            builder.fact(key + ".baseline", "Ngày " + day + ": " + what + " thường ngày",
+                BigDecimal.valueOf(anomaly.baseline()), unit, SOURCE_REPORT);
+            builder.fact(key + ".deviation_pct", "Ngày " + day + ": lệch so với thường ngày", anomaly.deviationPct(),
+                PERCENT, SOURCE_REPORT);
+            boolean drop = DROP.equals(anomaly.direction());
+            String message = "Ngày %s %s %s, %s %s%% so với mức thường ngày %s".formatted(day, what,
+                amount(anomaly.value(), unit), drop ? "thấp hơn" : "cao hơn",
+                VietnameseNumbers.format(anomaly.deviationPct().abs()), amount(anomaly.baseline(), unit));
+            builder.finding("report.anomaly." + anomaly.date(), drop ? WARNING : INFO, message, false,
+                drop ? FLOOR_NEEDS_IMPROVEMENT : null);
+        }
+    }
+
+    private void addReportDay(ReportBreakdownResponse report, LocalDate date, Builder builder) {
+        report.daily().stream().filter(point -> point.date().equals(date)).findFirst().ifPresent(point -> {
+            addDayFacts(point, builder);
+            report.anomalies().stream().filter(anomaly -> anomaly.date().equals(date)).findFirst().ifPresent(anomaly -> {
+                builder.fact("report.day.baseline", "Mức thường ngày của ngày được chọn",
+                    BigDecimal.valueOf(anomaly.baseline()), METRIC_GMV.equals(anomaly.metric()) ? VND : ORDERS,
+                    SOURCE_REPORT);
+                builder.fact("report.day.deviation_pct", "Ngày được chọn lệch so với thường ngày",
+                    anomaly.deviationPct(), PERCENT, SOURCE_REPORT);
+            });
+            builder.objects.get("report").put("day", date.format(DAY_FORMAT));
+            builder.objects.get("report").put("day_iso", date.toString());
+        });
+    }
+
+    private static void addDayFacts(ReportDailyPoint point, Builder builder) {
+        builder.fact("report.day.gmv", "Doanh thu ngày được chọn", BigDecimal.valueOf(point.gmv()), VND, SOURCE_REPORT);
+        builder.fact("report.day.orders", "Số đơn ngày được chọn", BigDecimal.valueOf(point.orders()), ORDERS,
+            SOURCE_REPORT);
+        builder.fact("report.day.aov", "Giá trị đơn trung bình ngày được chọn", BigDecimal.valueOf(point.aov()), VND,
+            SOURCE_REPORT);
+    }
+
+    static String channelLabel(String channel) {
+        return CHANNEL_LABELS.getOrDefault(channel, OTHER_CHANNEL);
+    }
+
+    private static String amount(long value, String unit) {
+        String formatted = VietnameseNumbers.format(BigDecimal.valueOf(value));
+        return VND.equals(unit) ? formatted + "đ" : formatted + " " + unit;
     }
 
     private void addListing(ProductResponse product, ShopPricingProfile shop, Builder builder) {
