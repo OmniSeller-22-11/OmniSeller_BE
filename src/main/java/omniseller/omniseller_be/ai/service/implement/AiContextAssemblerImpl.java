@@ -29,6 +29,9 @@ import omniseller.omniseller_be.product.dto.response.ProductResponse;
 import omniseller.omniseller_be.product.service.CostProfileService;
 import omniseller.omniseller_be.product.service.PricingService;
 import omniseller.omniseller_be.product.service.ProductService;
+import omniseller.omniseller_be.promotion.dto.response.PromotionCheck;
+import omniseller.omniseller_be.promotion.dto.response.PromotionSimulationResponse;
+import omniseller.omniseller_be.promotion.service.PromotionService;
 import omniseller.omniseller_be.shop.dto.response.ShopPricingProfile;
 import omniseller.omniseller_be.shop.service.ShopService;
 import org.springframework.stereotype.Service;
@@ -59,6 +62,21 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private static final String SOURCE_TEXT = "selected_text";
     private static final String SOURCE_RULES = "guardrails";
     private static final String SOURCE_ADS = "ads_report";
+    private static final String SOURCE_PROMOTION = "promotion_simulation";
+    private static final String PERCENT_MODE = "percent";
+    private static final String GOOD_IMPACT = "good";
+    private static final String UNITS_SKU = "SKU";
+    private static final int MAX_WORST_SKUS = 5;
+    static final String PROMOTION_DISCOUNT_VALUE = "promotion.discount_value";
+    static final String PROMOTION_MAX_DISCOUNT = "promotion.max_discount";
+    static final String PROMO_DISCOUNT_VALUE = "promo.discount_value";
+    static final String PROMO_MAX_DISCOUNT = "promo.max_discount";
+    static final String PROMO_SKU_COUNT = "promo.sku_count";
+    static final String PROMO_LOSS_COUNT = "promo.loss_sku_count";
+    static final String PROMO_LOW_COUNT = "promo.low_sku_count";
+    static final String PROMO_WORST_PROFIT = "promo.worst_profit_after";
+    static final String PROMO_SAFE_VALUE = "promo.safe_discount_value";
+    static final String PROMO_SAFE_CAP = "promo.safe_max_discount";
     private static final String SOURCE_SIMULATION = "ads_simulation";
     static final String CAMPAIGN_TARGET_ROAS = "campaign.target_roas";
     static final String CAMPAIGN_DAILY_BUDGET = "campaign.daily_budget";
@@ -79,6 +97,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private static final String NOTE_PRICING_LOCKED = "Gói hiện tại chưa mở máy tính lãi";
     private static final String NOTE_MISSING_COST = "Chưa có giá vốn nên chưa tính được lãi";
     private static final String NOTE_TRIAL_INPUTS = "Giá, giá vốn hoặc chi phí đang là số người bán nhập thử trên màn hình, chưa lưu";
+    private static final String NOTE_PROMOTION_LOCKED = "Gói hiện tại chưa mở khuyến mãi";
     private static final String NOTE_ADS_LOCKED = "Gói hiện tại chưa mở dữ liệu quảng cáo";
     private static final String NOTE_ADS_NO_DATA = "Chưa có số liệu quảng cáo của chiến dịch, hãy nhập báo cáo quảng cáo";
     private static final String NOTE_ADS_STALE = "Số liệu quảng cáo cập nhật cách đây %d ngày";
@@ -99,6 +118,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private final ShopService shopService;
     private final OrderService orderService;
     private final AdCampaignService adCampaignService;
+    private final PromotionService promotionService;
     private final AiGuardrails guardrails;
     private final AiProperties.Context settings;
 
@@ -108,6 +128,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
                                   ShopService shopService,
                                   OrderService orderService,
                                   AdCampaignService adCampaignService,
+                                  PromotionService promotionService,
                                   AiGuardrails guardrails,
                                   AiProperties properties) {
         this.productService = productService;
@@ -116,6 +137,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         this.shopService = shopService;
         this.orderService = orderService;
         this.adCampaignService = adCampaignService;
+        this.promotionService = promotionService;
         this.guardrails = guardrails;
         this.settings = properties.context();
     }
@@ -153,6 +175,9 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         }
         if (campaign != null) {
             addCampaign(workspaceId, campaign, builder);
+        }
+        if (request.promotionId() != null) {
+            addPromotion(workspaceId, request.promotionId(), request.shopId(), productId, builder);
         }
         if (product == null && shop == null) {
             builder.lower(AiConfidence.MEDIUM);
@@ -456,6 +481,117 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             return Optional.ofNullable(economics.expectedDailyProfit());
         } catch (BadRequestException | FeatureNotAvailableException | FeatureLockedException e) {
             return Optional.empty();
+        }
+    }
+
+    private void addPromotion(UUID workspaceId, UUID promotionId, UUID shopId, UUID productId, Builder builder) {
+        PromotionSimulationResponse simulation;
+        try {
+            simulation = promotionService.simulateSaved(workspaceId, promotionId, shopId);
+        } catch (BadRequestException e) {
+            builder.notes.add(e.getMessage());
+            builder.lower(AiConfidence.LOW);
+            return;
+        } catch (FeatureNotAvailableException | FeatureLockedException e) {
+            builder.notes.add(NOTE_PROMOTION_LOCKED);
+            builder.lower(AiConfidence.LOW);
+            return;
+        }
+        boolean percent = PERCENT_MODE.equals(simulation.discountMode());
+        Map<String, Object> object = new LinkedHashMap<>();
+        object.put("type", simulation.promoType());
+        object.put("discount_mode", simulation.discountMode());
+        object.put("worst_skus", simulation.skus().stream()
+            .filter(sku -> sku.profitAfter() != null && !GOOD_IMPACT.equals(sku.impact()))
+            .limit(MAX_WORST_SKUS)
+            .map(sku -> {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("sku", sku.sku());
+                item.put("name", sku.name());
+                item.put("impact", sku.impact());
+                return item;
+            })
+            .toList());
+        builder.objects.put("promotion", object);
+        String discountUnit = percent ? PERCENT : VND;
+        builder.fact(PROMO_DISCOUNT_VALUE, "Mức giảm", simulation.discountValue(), discountUnit, SOURCE_PROMOTION);
+        if (simulation.maxDiscount() != null) {
+            builder.fact(PROMO_MAX_DISCOUNT, "Mức giảm tối đa mỗi đơn", BigDecimal.valueOf(simulation.maxDiscount()),
+                VND, SOURCE_PROMOTION);
+        }
+        if (simulation.minOrderValue() != null) {
+            builder.fact("promo.min_order_value", "Giá trị đơn tối thiểu", BigDecimal.valueOf(simulation.minOrderValue()),
+                VND, SOURCE_PROMOTION);
+        }
+        if (simulation.usageLimit() != null) {
+            builder.fact("promo.usage_limit", "Giới hạn lượt dùng", BigDecimal.valueOf(simulation.usageLimit()),
+                "lượt", SOURCE_PROMOTION);
+        }
+        if (simulation.platformVoucherCost() > 0) {
+            builder.fact("promo.platform_voucher_cost", "Phần voucher sàn shop chịu mỗi đơn",
+                BigDecimal.valueOf(simulation.platformVoucherCost()), VND, SOURCE_PROMOTION);
+        }
+        builder.fact("promo.target_margin_pct", "Biên lãi mục tiêu", scale(simulation.targetMarginPct()), PERCENT,
+            SOURCE_PROMOTION);
+        builder.fact(PROMO_SKU_COUNT, "Số SKU đã tính lãi", BigDecimal.valueOf(simulation.skuCount()), UNITS_SKU,
+            SOURCE_PROMOTION);
+        builder.fact(PROMO_LOSS_COUNT, "Số SKU lỗ sau khuyến mãi", BigDecimal.valueOf(simulation.lossSkuCount()),
+            UNITS_SKU, SOURCE_PROMOTION);
+        builder.fact(PROMO_LOW_COUNT, "Số SKU lãi dưới biên mục tiêu", BigDecimal.valueOf(simulation.lowSkuCount()),
+            UNITS_SKU, SOURCE_PROMOTION);
+        if (simulation.missingCostCount() > 0) {
+            builder.fact("promo.missing_cost_count", "Số sản phẩm chưa có giá vốn",
+                BigDecimal.valueOf(simulation.missingCostCount()), UNITS_SKU, SOURCE_PROMOTION);
+        }
+        if (simulation.maxDiscountPerOrder() != null) {
+            builder.fact("promo.max_discount_per_order", "Số tiền giảm lớn nhất mỗi đơn",
+                BigDecimal.valueOf(simulation.maxDiscountPerOrder()), VND, SOURCE_PROMOTION);
+        }
+        if (simulation.maxBudget() != null) {
+            builder.fact("promo.max_budget", "Tổng chi khuyến mãi tối đa theo giới hạn lượt",
+                BigDecimal.valueOf(simulation.maxBudget()), VND, SOURCE_PROMOTION);
+        }
+        simulation.skus().stream().filter(sku -> sku.profitAfter() != null).findFirst().ifPresent(worst -> {
+            builder.fact(PROMO_WORST_PROFIT, "Lãi mỗi đơn thấp nhất sau khuyến mãi",
+                BigDecimal.valueOf(worst.profitAfter()), VND, SOURCE_PROMOTION);
+            builder.fact("promo.worst_margin_after_pct", "Biên lãi thấp nhất sau khuyến mãi",
+                scale(worst.marginAfterPct()), PERCENT, SOURCE_PROMOTION);
+        });
+        if (simulation.safeDiscountValue() != null) {
+            builder.fact(PROMO_SAFE_VALUE, "Mức giảm lớn nhất mà không SKU nào lỗ", simulation.safeDiscountValue(),
+                discountUnit, SOURCE_PROMOTION);
+            builder.patchFields.add(PROMOTION_DISCOUNT_VALUE);
+        }
+        if (simulation.safeMaxDiscount() != null) {
+            builder.fact(PROMO_SAFE_CAP, "Mức giảm tối đa mỗi đơn mà không SKU nào lỗ",
+                BigDecimal.valueOf(simulation.safeMaxDiscount()), VND, SOURCE_PROMOTION);
+            builder.patchFields.add(PROMOTION_MAX_DISCOUNT);
+        }
+        if (productId != null) {
+            simulation.skus().stream()
+                .filter(sku -> productId.equals(sku.productId()) && sku.profitAfter() != null)
+                .findFirst()
+                .ifPresent(sku -> {
+                    builder.fact("promo.product_discount", "Số tiền giảm của sản phẩm đang xem",
+                        BigDecimal.valueOf(sku.discount()), VND, SOURCE_PROMOTION);
+                    builder.fact("promo.product_profit_before", "Lãi mỗi đơn của sản phẩm trước khuyến mãi",
+                        BigDecimal.valueOf(sku.profitBefore()), VND, SOURCE_PROMOTION);
+                    builder.fact("promo.product_profit_after", "Lãi mỗi đơn của sản phẩm sau khuyến mãi",
+                        BigDecimal.valueOf(sku.profitAfter()), VND, SOURCE_PROMOTION);
+                    builder.fact("promo.product_units_per_order", "Số sản phẩm mỗi đơn để đạt điều kiện",
+                        BigDecimal.valueOf(sku.unitsPerOrder()), UNITS, SOURCE_PROMOTION);
+                });
+        }
+        for (PromotionCheck check : simulation.checks()) {
+            String floor = switch (check.severity()) {
+                case CRITICAL -> FLOOR_RISKY;
+                case WARNING -> FLOOR_NEEDS_IMPROVEMENT;
+                default -> null;
+            };
+            builder.finding(check.code(), check.severity(), check.message(), true, floor);
+        }
+        if (simulation.missingCostCount() > 0 || !simulation.missingFeeTypes().isEmpty()) {
+            builder.lower(AiConfidence.MEDIUM);
         }
     }
 

@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-10.4",
+  "version": "2026-12-10.5",
   "templates": {
     "general_qa": {
       "instruction": "Trả lời câu hỏi của người bán về đối tượng đang chọn, dựa trên dữ liệu shop đi kèm."
@@ -21,7 +21,8 @@
       "instruction": "Giải thích con số đang bôi đen bằng các thành phần có trong facts, chỉ ra điểm bất thường và việc nên làm."
     },
     "promo_check": {
-      "instruction": "Kiểm tra chương trình khuyến mãi: điều kiện áp dụng và lãi sau giảm giá dựa trên facts. SKU lỗ phải được nêu rõ."
+      "instruction": "Kiểm tra chương trình khuyến mãi bằng facts mô phỏng: lãi từng SKU sau giảm giá (đã tính phần voucher sàn shop chịu), điều kiện đơn tối thiểu, giới hạn lượt và thời gian. Có SKU lỗ thì phải là risky và nêu số SKU lỗ cùng lãi thấp nhất. Nêu rõ từng cảnh báo trong findings. Gợi ý mức giảm chỉ dùng promo.safe_discount_value qua patch field promotion.discount_value, mức giảm tối đa chỉ dùng promo.safe_max_discount qua patch field promotion.max_discount.",
+      "requiredMetrics": ["promo.loss_sku_count", "promo.worst_profit_after"]
     }
   }
 }

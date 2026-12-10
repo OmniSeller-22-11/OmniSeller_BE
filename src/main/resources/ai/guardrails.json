@@ -45,6 +45,16 @@
       "mention": "đ",
       "computedViolation": "budget suggestion must use a computed budget",
       "mentionViolation": "budget suggestion must state the projected profit or loss"
+    },
+    "promotion.discount_value": {
+      "facts": ["promo.safe_discount_value"],
+      "number": "any",
+      "computedViolation": "discount suggestion must use the computed safe discount"
+    },
+    "promotion.max_discount": {
+      "facts": ["promo.safe_max_discount"],
+      "number": "money",
+      "computedViolation": "discount cap suggestion must use the computed safe cap"
     }
   }
 }

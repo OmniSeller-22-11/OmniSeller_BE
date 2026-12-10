@@ -42,10 +42,12 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
         "product.price", "pricing.contribution_margin", "pricing.contribution_margin_pct",
         "pricing.profit_after_ads", "pricing.breakeven_price", "pricing.breakeven_roas",
         "pricing.price_for_target_margin", "pricing.target_roas", "ads.roas_short_window", "ads.roas_long_window",
-        "ads.projected_daily_profit");
+        "ads.projected_daily_profit", "promo.loss_sku_count", "promo.low_sku_count", "promo.worst_profit_after",
+        "promo.safe_discount_value");
     private static final String MASK = "[cần sửa]";
     private static final String INFO = "info";
     private static final String ADS_TEMPLATE = "ads_advice";
+    private static final String PROMO_TEMPLATE = "promo_check";
     private static final String ROAS_SHORT = "ads.roas_short_window";
     private static final String SHORT_DAYS = "ads.window_days_short_window";
     private static final String CURRENCY = "đ";
@@ -87,6 +89,12 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
         Optional<AiFact> margin = context.fact(CONTRIBUTION_MARGIN);
         if (margin.isPresent() && margin.get().value().signum() <= 0) {
             return losingPriceAnswer(context, margin.get(), metrics);
+        }
+        if (PROMO_TEMPLATE.equals(context.template())) {
+            Optional<AiAnswer> promo = promoAnswer(context, metrics);
+            if (promo.isPresent()) {
+                return promo.get();
+            }
         }
         if (ADS_TEMPLATE.equals(context.template())) {
             Optional<AiAnswer> ads = adsAnswer(context, metrics);
@@ -171,6 +179,80 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
             "Thử tăng ngân sách một bước").ifPresent(suggestions::add);
         return Optional.of(answer("ok", roasText + " đạt mục tiêu " + VietnameseNumbers.format(target.get().value()),
             reasons, metrics, suggestions, List.of()));
+    }
+
+    private Optional<AiAnswer> promoAnswer(AiContext context, List<AiAnswerMetric> metrics) {
+        Optional<AiFact> loss = context.fact(AiContextAssemblerImpl.PROMO_LOSS_COUNT);
+        Optional<AiFact> skus = context.fact(AiContextAssemblerImpl.PROMO_SKU_COUNT);
+        if (loss.isEmpty() || skus.isEmpty() || skus.get().value().signum() == 0) {
+            return Optional.empty();
+        }
+        Optional<AiFact> low = context.fact(AiContextAssemblerImpl.PROMO_LOW_COUNT);
+        Optional<AiFact> worst = context.fact(AiContextAssemblerImpl.PROMO_WORST_PROFIT);
+        List<AiAnswerSuggestion> suggestions = new ArrayList<>();
+        if (loss.get().value().signum() > 0) {
+            safeDiscountSuggestion(context).ifPresent(suggestions::add);
+            safeCapSuggestion(context).ifPresent(suggestions::add);
+            String worstText = worst.filter(fact -> fact.value().signum() < 0)
+                .map(fact -> ", lỗ nhiều nhất " + VietnameseNumbers.format(fact.value().abs()) + CURRENCY + " mỗi đơn")
+                .orElse("");
+            return Optional.of(answer("risky",
+                VietnameseNumbers.format(loss.get().value()) + " SKU lỗ sau khuyến mãi" + worstText,
+                List.of(new AiAnswerReason(VietnameseNumbers.format(loss.get().value()) + "/"
+                    + VietnameseNumbers.format(skus.get().value()) + " SKU có lãi âm sau khi giảm giá.",
+                    loss.get().key())),
+                metrics, suggestions, List.of()));
+        }
+        if (low.isPresent() && low.get().value().signum() > 0) {
+            safeDiscountSuggestion(context).ifPresent(suggestions::add);
+            return Optional.of(answer("needs_improvement",
+                VietnameseNumbers.format(low.get().value()) + " SKU còn lãi nhưng biên dưới mục tiêu sau khuyến mãi",
+                List.of(new AiAnswerReason("Không SKU nào lỗ, nhưng "
+                    + VietnameseNumbers.format(low.get().value()) + " SKU có biên dưới mục tiêu.", low.get().key())),
+                metrics, suggestions, List.of()));
+        }
+        return Optional.of(answer("ok", "Không SKU nào lỗ sau khuyến mãi",
+            List.of(new AiAnswerReason("Cả " + VietnameseNumbers.format(skus.get().value())
+                + " SKU giữ được biên mục tiêu sau giảm giá.", skus.get().key())),
+            metrics, List.of(), List.of()));
+    }
+
+    private static Optional<AiAnswerSuggestion> safeDiscountSuggestion(AiContext context) {
+        Optional<AiFact> safe = context.fact(AiContextAssemblerImpl.PROMO_SAFE_VALUE);
+        Optional<AiFact> current = context.fact(AiContextAssemblerImpl.PROMO_DISCOUNT_VALUE);
+        if (safe.isEmpty() || current.isEmpty() || safe.get().value().signum() <= 0
+            || safe.get().value().compareTo(current.get().value()) >= 0
+            || !context.patchFields().contains(AiContextAssemblerImpl.PROMOTION_DISCOUNT_VALUE)) {
+            return Optional.empty();
+        }
+        String value = VietnameseNumbers.format(safe.get().value()) + unitText(safe.get());
+        return Optional.of(new AiAnswerSuggestion(
+            "Giảm mức giảm còn " + value,
+            "Với mức giảm " + value + " thì không SKU nào lỗ.",
+            List.of(new AiAnswerPatch(AiContextAssemblerImpl.PROMOTION_DISCOUNT_VALUE, plain(current.get().value()),
+                plain(safe.get().value()))),
+            null));
+    }
+
+    private static Optional<AiAnswerSuggestion> safeCapSuggestion(AiContext context) {
+        Optional<AiFact> cap = context.fact(AiContextAssemblerImpl.PROMO_SAFE_CAP);
+        Optional<AiFact> current = context.fact(AiContextAssemblerImpl.PROMO_MAX_DISCOUNT);
+        if (cap.isEmpty() || cap.get().value().signum() <= 0
+            || current.filter(value -> value.value().compareTo(cap.get().value()) <= 0).isPresent()
+            || !context.patchFields().contains(AiContextAssemblerImpl.PROMOTION_MAX_DISCOUNT)) {
+            return Optional.empty();
+        }
+        String value = VietnameseNumbers.format(cap.get().value()) + CURRENCY;
+        return Optional.of(new AiAnswerSuggestion(
+            "Đặt mức giảm tối đa " + value,
+            "Giới hạn mỗi đơn giảm không quá " + value + " thì không SKU nào lỗ.",
+            List.of(new AiAnswerPatch(AiContextAssemblerImpl.PROMOTION_MAX_DISCOUNT,
+                current.map(fact -> plain(fact.value())).orElse(null), plain(cap.get().value()))),
+            null));
+    }
+
+    private static String unitText(AiFact fact) {
+        return "%".equals(fact.unit()) ? "%" : CURRENCY;
     }
 
     private static Optional<AiAnswerSuggestion> targetRoasSuggestion(AiContext context) {

@@ -17,10 +17,12 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -35,6 +37,8 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
     private static final int MAX_VIOLATIONS = 10;
     private static final List<String> VERDICT_ORDER = List.of("ok", "needs_improvement", "risky");
     private static final String RATIO = "ratio";
+    private static final String MONEY = "money";
+    private static final String ANY = "any";
 
     private final AiGuardrails guardrails;
 
@@ -186,10 +190,12 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
             if (rule == null) {
                 continue;
             }
-            BigDecimal proposed = parseNumber(patch.to(), rule.number());
-            boolean computed = proposed != null && context.facts().stream()
+            List<BigDecimal> proposed = ANY.equals(rule.number())
+                ? candidates(parseNumber(patch.to(), RATIO), parseNumber(patch.to(), MONEY))
+                : candidates(parseNumber(patch.to(), rule.number()));
+            boolean computed = context.facts().stream()
                 .filter(fact -> rule.facts().contains(fact.key()))
-                .anyMatch(fact -> fact.value().compareTo(proposed) == 0);
+                .anyMatch(fact -> proposed.stream().anyMatch(value -> fact.value().compareTo(value) == 0));
             if (!computed) {
                 violations.add(rule.computedViolation());
             }
@@ -198,6 +204,10 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
                 violations.add(rule.mentionViolation());
             }
         }
+    }
+
+    private static List<BigDecimal> candidates(BigDecimal... values) {
+        return Arrays.stream(values).filter(Objects::nonNull).toList();
     }
 
     private static BigDecimal parseNumber(String value, String kind) {

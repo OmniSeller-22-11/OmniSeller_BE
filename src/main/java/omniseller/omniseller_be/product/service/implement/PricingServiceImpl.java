@@ -15,6 +15,9 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -36,8 +39,29 @@ public class PricingServiceImpl implements PricingService {
     @Override
     public PricingResponse calculate(UUID workspaceId, PricingRequest request) {
         ShopPricingProfile shop = shopService.getPricingProfile(workspaceId, request.shopId());
-        FeeResolution fees = feeScheduleService.resolve(shop.channel(), request.categoryCode(), shop.shopType(),
-            shop.businessEntity(), LocalDate.now());
+        return compute(request, resolve(shop, request.categoryCode()));
+    }
+
+    @Override
+    public List<PricingResponse> calculateAll(UUID workspaceId, UUID shopId, List<PricingRequest> requests) {
+        if (requests.isEmpty()) {
+            return List.of();
+        }
+        ShopPricingProfile shop = shopService.getPricingProfile(workspaceId, shopId);
+        Map<String, FeeResolution> feesByCategory = new HashMap<>();
+        return requests.stream()
+            .map(request -> compute(request, feesByCategory.computeIfAbsent(
+                request.categoryCode() == null ? "" : request.categoryCode(),
+                category -> resolve(shop, request.categoryCode()))))
+            .toList();
+    }
+
+    private FeeResolution resolve(ShopPricingProfile shop, String categoryCode) {
+        return feeScheduleService.resolve(shop.channel(), categoryCode, shop.shopType(), shop.businessEntity(),
+            LocalDate.now());
+    }
+
+    private PricingResponse compute(PricingRequest request, FeeResolution fees) {
         ProfitInput input = new ProfitInput(
             request.price(),
             request.costOfGoods(),

@@ -17,7 +17,7 @@ import java.util.Set;
 
 public final class AiEvalSuite {
 
-    public static final List<String> TEMPLATES = List.of("price_advice", "ads_advice");
+    public static final List<String> TEMPLATES = List.of("price_advice", "ads_advice", "promo_check");
     public static final int CASES_PER_TEMPLATE = 30;
     private static final String PRODUCT_PRICE = "product.price";
 

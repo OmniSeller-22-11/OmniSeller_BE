@@ -31,6 +31,13 @@ import omniseller.omniseller_be.product.service.PricingService;
 import omniseller.omniseller_be.product.service.ProductService;
 import omniseller.omniseller_be.product.service.implement.PricingServiceImpl;
 import omniseller.omniseller_be.product.service.implement.ProfitCalculatorImpl;
+import omniseller.omniseller_be.promotion.config.PromotionProperties;
+import omniseller.omniseller_be.promotion.entity.Promotion;
+import omniseller.omniseller_be.promotion.enums.DiscountMode;
+import omniseller.omniseller_be.promotion.enums.PromoType;
+import omniseller.omniseller_be.promotion.enums.PromotionStatus;
+import omniseller.omniseller_be.promotion.repository.PromotionRepository;
+import omniseller.omniseller_be.promotion.service.implement.PromotionServiceImpl;
 import omniseller.omniseller_be.shop.dto.response.ShopPricingProfile;
 import omniseller.omniseller_be.shop.entity.Shop;
 import omniseller.omniseller_be.shop.enums.BusinessEntity;
@@ -40,6 +47,7 @@ import omniseller.omniseller_be.shop.repository.ShopRepository;
 import omniseller.omniseller_be.shop.service.ShopService;
 import omniseller.omniseller_be.workspace.entity.Workspace;
 import omniseller.omniseller_be.workspace.repository.WorkspaceRepository;
+import org.springframework.data.domain.PageImpl;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -66,8 +74,10 @@ public final class AiEvalContextFactory {
     private static final UUID PRODUCT_ID = UUID.fromString("00000000-0000-0000-0000-0000000000e2");
     private static final UUID SHOP_ID = UUID.fromString("00000000-0000-0000-0000-0000000000e3");
     private static final UUID CAMPAIGN_ID = UUID.fromString("00000000-0000-0000-0000-0000000000e4");
+    private static final UUID PROMOTION_ID = UUID.fromString("00000000-0000-0000-0000-0000000000e5");
     private static final String ZONE = "Asia/Ho_Chi_Minh";
     public static final AdsProperties ADS = new AdsProperties(ZONE, 7, 30, 30, 3, 20, 1000, BigDecimal.TEN);
+    public static final PromotionProperties PROMOTIONS = new PromotionProperties(200, 31, 50, 3, 1000, BigDecimal.TEN);
 
     private AiEvalContextFactory() {
     }
@@ -110,12 +120,15 @@ public final class AiEvalContextFactory {
 
         AdCampaignServiceImpl adCampaignService = adCampaignService(spec.path("campaign"), productService,
             costProfileService, pricingService);
+        boolean hasPromotion = present(spec.path("promotion"));
+        PromotionServiceImpl promotionService = promotionService(spec, productService, costProfileService,
+            pricingService);
         AiContextAssemblerImpl assembler = new AiContextAssemblerImpl(productService, pricingService,
-            costProfileService, shopService, orderService, adCampaignService, AiTestFixtures.GUARDRAILS,
-            AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
-        boolean hasCampaign = !spec.path("campaign").isMissingNode() && !spec.path("campaign").isNull();
+            costProfileService, shopService, orderService, adCampaignService, promotionService,
+            AiTestFixtures.GUARDRAILS, AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
+        boolean hasCampaign = present(spec.path("campaign"));
         AiInteractionRequest request = new AiInteractionRequest(
-            hasProduct && !hasCampaign ? PRODUCT_ID : null,
+            hasProduct && !hasCampaign && (!hasPromotion || spec.path("productFocus").asBoolean(false)) ? PRODUCT_ID : null,
             hasShop && !hasCampaign ? SHOP_ID : null,
             spec.path("contextLabel").asText(null),
             spec.path("selected").asText(),
@@ -123,7 +136,8 @@ public final class AiEvalContextFactory {
             template,
             spec.path("screen").asText(null),
             priceInputs(spec.path("priceInputs")),
-            hasCampaign ? CAMPAIGN_ID : null);
+            hasCampaign ? CAMPAIGN_ID : null,
+            hasPromotion ? PROMOTION_ID : null);
         return assembler.assemble(WORKSPACE_ID, request);
     }
 
@@ -164,6 +178,73 @@ public final class AiEvalContextFactory {
         return new AdCampaignServiceImpl(campaigns, daily, mock(ProductRepository.class), mock(ShopRepository.class),
             mock(WorkspaceRepository.class), mock(FeatureGateService.class), productService, costProfileService,
             pricingService, ADS);
+    }
+
+    private static boolean present(JsonNode node) {
+        return !node.isMissingNode() && !node.isNull();
+    }
+
+    private static PromotionServiceImpl promotionService(JsonNode spec, ProductService productService,
+                                                         CostProfileService costProfileService,
+                                                         PricingService pricingService) {
+        PromotionRepository promotions = mock(PromotionRepository.class);
+        JsonNode promoSpec = spec.path("promotion");
+        if (present(promoSpec)) {
+            Workspace workspace = new Workspace();
+            workspace.setId(WORKSPACE_ID);
+            Instant start = Instant.now().plus(promoSpec.path("startsInDays").asLong(1), ChronoUnit.DAYS);
+            Promotion promotion = promotion(PROMOTION_ID, workspace, promoSpec, start,
+                promoSpec.path("status").asText("draft"));
+            List<Promotion> all = new ArrayList<>();
+            all.add(promotion);
+            int index = 0;
+            for (JsonNode other : spec.path("otherPromotions")) {
+                Instant otherStart = Instant.now().plus(other.path("startsInDays").asLong(1), ChronoUnit.DAYS);
+                all.add(promotion(UUID.nameUUIDFromBytes(("other-" + index++).getBytes()), workspace, other,
+                    otherStart, other.path("status").asText("active")));
+            }
+            when(promotions.findById(PROMOTION_ID)).thenReturn(Optional.of(promotion));
+            when(promotions.findByWorkspaceId(WORKSPACE_ID)).thenReturn(all);
+            List<ProductResponse> catalog = new ArrayList<>();
+            List<CostProfileResponse> profiles = new ArrayList<>();
+            index = 0;
+            for (JsonNode item : spec.path("products")) {
+                UUID id = index == 0 ? PRODUCT_ID : UUID.nameUUIDFromBytes(("sku-" + index).getBytes());
+                index++;
+                JsonNode cost = item.path("cost");
+                catalog.add(new ProductResponse(id, item.path("sku").asText(), item.path("name").asText(), null, null,
+                    null, List.of(), List.of(), item.path("price").asLong(), null,
+                    cost.isMissingNode() || cost.isNull() ? null : cost.asLong(), 10, "safe", "active", Instant.now(),
+                    Instant.now()));
+                if (item.has("shipping")) {
+                    profiles.add(new CostProfileResponse(UUID.randomUUID(), id, "", "", SHOP_ID, "", BigDecimal.ZERO,
+                        item.path("shipping").asLong(), 0L, 0L, BigDecimal.ZERO, 0L, Instant.now()));
+                }
+            }
+            when(productService.getProducts(eq(WORKSPACE_ID), any(), any())).thenReturn(new PageImpl<>(catalog));
+            when(costProfileService.getByWorkspace(WORKSPACE_ID)).thenReturn(profiles);
+        }
+        return new PromotionServiceImpl(promotions, mock(WorkspaceRepository.class), mock(ShopRepository.class),
+            mock(FeatureGateService.class), productService, costProfileService, pricingService, PROMOTIONS);
+    }
+
+    private static Promotion promotion(UUID id, Workspace workspace, JsonNode spec, Instant start, String status) {
+        Promotion promotion = new Promotion();
+        promotion.setId(id);
+        promotion.setWorkspace(workspace);
+        promotion.setPromoType(PromoType.valueOf(spec.path("type").asText("voucher").toUpperCase(Locale.ROOT)));
+        promotion.setDiscountMode(DiscountMode.valueOf(spec.path("mode").asText("percent").toUpperCase(Locale.ROOT)));
+        promotion.setDiscountValue(new BigDecimal(spec.path("value").asText("10")));
+        promotion.setMaxDiscount(present(spec.path("maxDiscount")) ? spec.path("maxDiscount").asLong() : null);
+        promotion.setMinOrderValue(present(spec.path("minOrder")) ? spec.path("minOrder").asLong() : null);
+        promotion.setUsageLimit(present(spec.path("usageLimit")) ? spec.path("usageLimit").asInt() : null);
+        promotion.setPlatformVoucherCost(spec.path("platformCost").asLong(0));
+        promotion.setStartsAt(start);
+        promotion.setEndsAt(start.plus(spec.path("durationDays").asLong(3), ChronoUnit.DAYS));
+        promotion.setAppliedShopIds(spec.path("noShop").asBoolean(false) ? List.of() : List.of(SHOP_ID.toString()));
+        promotion.setStatus(PromotionStatus.valueOf(status.toUpperCase(Locale.ROOT)));
+        promotion.setCreatedAt(Instant.now());
+        return promotion;
     }
 
     private static AiPriceInputs priceInputs(JsonNode inputs) {

@@ -16,6 +16,11 @@ public record PromotionResponse(
     Instant endsAt,
     List<String> appliedShopIds,
     String status,
-    Instant createdAt
+    Instant createdAt,
+    Integer usageLimit,
+    long platformVoucherCost,
+    Integer skuCount,
+    Integer lossSkuCount,
+    Integer lowSkuCount
 ) {
 }

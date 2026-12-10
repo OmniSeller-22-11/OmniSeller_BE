@@ -15,6 +15,7 @@ public record AiInteractionRequest(
     @Size(max = 20) String template,
     @Size(max = 40) String screen,
     @Valid AiPriceInputs priceInputs,
-    UUID campaignId
+    UUID campaignId,
+    UUID promotionId
 ) {
 }
