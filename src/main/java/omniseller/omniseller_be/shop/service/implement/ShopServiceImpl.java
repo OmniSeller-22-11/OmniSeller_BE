@@ -17,7 +17,6 @@ import omniseller.omniseller_be.workspace.repository.WorkspaceRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -64,7 +63,6 @@ public class ShopServiceImpl implements ShopService {
         shop.setExternalShopId(request.externalShopId());
         shop.setConnectionStatus(ConnectionStatus.CONNECTED);
         shop.setProductCount(0);
-        shop.setLastSyncedAt(Instant.now());
 
         shop = shopRepository.save(shop);
         return toResponse(shop);
@@ -80,7 +78,6 @@ public class ShopServiceImpl implements ShopService {
     public ShopResponse reconnectShop(UUID workspaceId, UUID shopId) {
         Shop shop = findShop(workspaceId, shopId);
         shop.setConnectionStatus(ConnectionStatus.CONNECTED);
-        shop.setLastSyncedAt(Instant.now());
         shop = shopRepository.save(shop);
         return toResponse(shop);
     }
