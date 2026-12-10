@@ -67,7 +67,8 @@ class AiContextAssemblerTest {
         assembler = new AiContextAssemblerImpl(productService, pricingService, costProfileService, shopService,
             orderService, adCampaignService, promotionService,
             new ListingCheckServiceImpl(productService, ListingRulesConfig.load(AiTestFixtures.OBJECT_MAPPER)),
-            AiTestFixtures.GUARDRAILS, AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
+            AiTestFixtures.SCANNER, AiTestFixtures.GUARDRAILS,
+            AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
         when(shopService.getPricingProfile(WORKSPACE_ID, SHOP_ID)).thenReturn(
             new ShopPricingProfile(SHOP_ID, Channel.SHOPEE, ShopType.NORMAL, BusinessEntity.HOUSEHOLD));
     }
@@ -113,7 +114,7 @@ class AiContextAssemblerTest {
         assertThat(context.confidenceCeiling()).isEqualTo("low");
         assertThat(context.notes()).anyMatch(note -> note.contains("giá vốn"))
             .anyMatch(note -> note.contains("5 ngày"));
-        assertThat(context.ruleHits()).extracting(hit -> hit.code()).containsExactly("banned.chinh-hang-100");
+        assertThat(context.ruleHits()).extracting(hit -> hit.code()).containsExactly("shopee.authenticity_claim");
         assertThat(context.facts()).noneMatch(fact -> fact.key().startsWith("pricing."));
     }
 

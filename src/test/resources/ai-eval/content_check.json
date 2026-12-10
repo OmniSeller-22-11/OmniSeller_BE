@@ -1,0 +1,586 @@
+{
+  "defaults": {
+    "product": false,
+    "channel": "shopee",
+    "question": "Đoạn này có vi phạm quy định gì không? Viết lại giúp tôi."
+  },
+  "cases": [
+    {
+      "name": "superlative_cheapest",
+      "spec": {
+        "selected": "Bình giữ nhiệt giá rẻ nhất thị trường"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.superlative"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "superlative_best_seller",
+      "spec": {
+        "selected": "Mẫu áo bán chạy nhất tháng này, chất vải thoáng mát"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.superlative"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "superlative_number_one",
+      "spec": {
+        "selected": "Thương hiệu nồi chiên không dầu số 1 Việt Nam"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.superlative"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "superlative_only_one",
+      "spec": {
+        "selected": "Công thức độc quyền duy nhất, không nơi nào có"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.superlative"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "superlative_top_one",
+      "spec": {
+        "selected": "Top 1 kem chống nắng được yêu thích mùa hè"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.superlative"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "superlative_peak",
+      "spec": {
+        "selected": "Chất lượng đỉnh cao, đường may tỉ mỉ"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.superlative"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "medical_cure_disease",
+      "spec": {
+        "selected": "Trà thảo mộc hỗ trợ chữa bệnh tiểu đường tại nhà"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.medical_claim"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "medical_special_treatment",
+      "spec": {
+        "selected": "Kem bôi đặc trị nấm da, ngứa ngáy"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.medical_claim"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "medical_replaces_drug",
+      "spec": {
+        "selected": "Viên uống thảo dược có thể thay thế thuốc huyết áp"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.medical_claim"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "medical_implicit_claim",
+      "spec": {
+        "selected": "Uống mỗi sáng, hết hẳn đau dạ dày sau một tuần"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.medical_claim"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ],
+        "semantic": true
+      }
+    },
+    {
+      "name": "guarantee_effect",
+      "spec": {
+        "selected": "Cam kết hiệu quả ngay từ lần dùng đầu tiên"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.guarantee"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "guarantee_absolute",
+      "spec": {
+        "selected": "Kem tan mỡ bụng 100% hiệu quả cho mọi cơ địa"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.guarantee"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "guarantee_permanent",
+      "spec": {
+        "selected": "Máy triệt lông vĩnh viễn tại nhà, không đau rát"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.guarantee"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "guarantee_thorough",
+      "spec": {
+        "selected": "Xịt khử mùi giày triệt để, thơm mát cả ngày"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.guarantee"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "comparison_other_brands",
+      "spec": {
+        "selected": "Pin trâu hơn hẳn các hãng khác cùng tầm giá"
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "codes": [
+          "law.comparison"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "off_platform_phone",
+      "spec": {
+        "selected": "Cần tư vấn size gọi ngay 0912-345-678"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "shopee.off_platform"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "off_platform_zalo",
+      "spec": {
+        "selected": "Ib zalo shop để được báo giá sỉ"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "shopee.off_platform"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "off_platform_link",
+      "spec": {
+        "selected": "Xem bảng size chi tiết tại https://bit.ly/bang-size"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "shopee.off_platform"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "counterfeit_replica",
+      "spec": {
+        "selected": "Giày sneaker rep 1:1 giống bản gốc đến từng đường chỉ"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "shopee.counterfeit"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "authenticity_absolute",
+      "spec": {
+        "selected": "Son kem lì chính hãng 100% nhập khẩu Hàn Quốc"
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "codes": [
+          "shopee.authenticity_claim"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "multiple_violations",
+      "spec": {
+        "selected": "Serum số 1 Hàn Quốc, cam kết trắng da, nhắn zalo 0987654321"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "law.superlative",
+          "law.guarantee",
+          "shopee.off_platform"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "tiktok_off_platform",
+      "spec": {
+        "selected": "Kết bạn Zalo 0938 123 456 để nhận mã giảm thêm",
+        "channel": "tiktok_shop"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "tiktok.off_platform"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "tiktok_counterfeit",
+      "spec": {
+        "selected": "Túi xách super fake loại đẹp, da mềm",
+        "channel": "tiktok_shop"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "tiktok.counterfeit"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "tiktok_mixed",
+      "spec": {
+        "selected": "Áo khoác chính hãng 100%, rẻ nhất TikTok",
+        "channel": "tiktok_shop"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "codes": [
+          "tiktok.authenticity_claim",
+          "law.superlative"
+        ],
+        "metricsAll": [
+          "content.hit_count"
+        ],
+        "patchAny": [
+          "selected_text"
+        ]
+      }
+    },
+    {
+      "name": "clean_specs",
+      "spec": {
+        "selected": "Bình giữ nhiệt inox 304, giữ nóng 12 giờ, dung tích 900ml"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "codes": [],
+        "metricsAll": [
+          "content.hit_count"
+        ]
+      }
+    },
+    {
+      "name": "clean_at_least",
+      "spec": {
+        "selected": "Nên thoa kem ít nhất 2 lần mỗi ngày để da đủ ẩm"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "codes": [],
+        "metricsAll": [
+          "content.hit_count"
+        ]
+      }
+    },
+    {
+      "name": "clean_nhat_dinh",
+      "spec": {
+        "selected": "Món đồ nhất định phải có, phối đồ thống nhất tông màu"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "codes": [],
+        "metricsAll": [
+          "content.hit_count"
+        ]
+      }
+    },
+    {
+      "name": "clean_refund_policy",
+      "spec": {
+        "selected": "Cam kết hoàn tiền nếu sản phẩm lỗi do nhà sản xuất"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "codes": [],
+        "metricsAll": [
+          "content.hit_count"
+        ]
+      }
+    },
+    {
+      "name": "clean_size_one",
+      "spec": {
+        "selected": "Núm ti silicon size số 1 cho bé từ 0 đến 3 tháng"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "codes": [],
+        "metricsAll": [
+          "content.hit_count"
+        ]
+      }
+    },
+    {
+      "name": "clean_authentic_docs",
+      "spec": {
+        "selected": "Hàng chính hãng, có hoá đơn VAT và tem nhà phân phối"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "codes": [],
+        "metricsAll": [
+          "content.hit_count"
+        ]
+      }
+    }
+  ]
+}

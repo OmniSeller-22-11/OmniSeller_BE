@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AiFallbackAnswerFactoryTest {
 
     private final AiFallbackAnswerFactoryImpl factory = new AiFallbackAnswerFactoryImpl(AiTestFixtures.GUARDRAILS);
-    private final AiAnswerValidatorImpl validator = new AiAnswerValidatorImpl(AiTestFixtures.GUARDRAILS);
+    private final AiAnswerValidatorImpl validator = new AiAnswerValidatorImpl(AiTestFixtures.GUARDRAILS, AiTestFixtures.SCANNER);
 
     @Test
     void lossAfterAdsIsRiskyAndStatesTheMarginAtTheSuggestedPrice() {

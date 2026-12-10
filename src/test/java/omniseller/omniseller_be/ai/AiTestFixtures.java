@@ -16,6 +16,9 @@ import omniseller.omniseller_be.ai.service.implement.AiFallbackAnswerFactoryImpl
 import omniseller.omniseller_be.ai.service.implement.AiGatewayServiceImpl;
 import omniseller.omniseller_be.ai.service.implement.AiPromptBuilderImpl;
 import omniseller.omniseller_be.ai.service.implement.AiProviderServiceImpl;
+import omniseller.omniseller_be.common.service.ContentRuleScanner;
+import omniseller.omniseller_be.content.config.ContentRuleConfig;
+import omniseller.omniseller_be.content.service.implement.ContentRuleScannerImpl;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -28,6 +31,7 @@ public final class AiTestFixtures {
 
     public static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     public static final AiGuardrails GUARDRAILS = AiConfig.loadGuardrails(OBJECT_MAPPER);
+    public static final ContentRuleScanner SCANNER = new ContentRuleScannerImpl(ContentRuleConfig.load(OBJECT_MAPPER));
 
     private AiTestFixtures() {
     }
@@ -52,14 +56,15 @@ public final class AiTestFixtures {
     }
 
     public static AiGatewayServiceImpl gateway(AiProviderServiceImpl provider, AiAnswerCache cache) {
-        return new AiGatewayServiceImpl(provider, new AiPromptBuilderImpl(OBJECT_MAPPER, GUARDRAILS),
-            new AiCompletionParserImpl(OBJECT_MAPPER), new AiAnswerValidatorImpl(GUARDRAILS),
+        return new AiGatewayServiceImpl(provider, new AiPromptBuilderImpl(OBJECT_MAPPER, SCANNER),
+            new AiCompletionParserImpl(OBJECT_MAPPER), new AiAnswerValidatorImpl(GUARDRAILS, SCANNER),
             new AiFallbackAnswerFactoryImpl(GUARDRAILS), cache, OBJECT_MAPPER);
     }
 
     public static AiContext context(String template, String selected, List<AiFact> facts) {
-        List<AiRuleHit> hits = GUARDRAILS.findBannedPhrases(selected).stream()
-            .map(banned -> new AiRuleHit(banned.code(), banned.phrase()))
+        List<AiRuleHit> hits = SCANNER.scan(selected, "shopee").stream()
+            .map(hit -> new AiRuleHit(hit.code(), hit.matched(), hit.severity(), hit.scope(), hit.source(),
+                hit.replacement()))
             .toList();
         return new AiContext(template, null, null, selected, "Ổn chưa?", new LinkedHashMap<>(), facts, hits, List.of(),
             List.of("selected_text", "product.price"), "medium", List.of());

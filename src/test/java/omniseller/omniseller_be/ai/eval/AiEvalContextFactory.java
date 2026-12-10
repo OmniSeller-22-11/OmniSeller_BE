@@ -129,7 +129,8 @@ public final class AiEvalContextFactory {
             pricingService);
         AiContextAssemblerImpl assembler = new AiContextAssemblerImpl(productService, pricingService,
             costProfileService, shopService, orderService, adCampaignService, promotionService,
-            new ListingCheckServiceImpl(productService, LISTING_RULES), AiTestFixtures.GUARDRAILS, AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
+            new ListingCheckServiceImpl(productService, LISTING_RULES), AiTestFixtures.SCANNER, AiTestFixtures.GUARDRAILS,
+            AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
         boolean hasCampaign = present(spec.path("campaign"));
         AiInteractionRequest request = new AiInteractionRequest(
             hasProduct && !hasCampaign && (!hasPromotion || spec.path("productFocus").asBoolean(false)) ? PRODUCT_ID : null,

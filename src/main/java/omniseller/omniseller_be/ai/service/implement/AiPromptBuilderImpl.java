@@ -2,11 +2,11 @@ package omniseller.omniseller_be.ai.service.implement;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import omniseller.omniseller_be.ai.config.AiGuardrails;
 import omniseller.omniseller_be.ai.dto.context.AiContext;
 import omniseller.omniseller_be.ai.dto.gateway.AiPrompt;
 import omniseller.omniseller_be.ai.enums.AiTemplate;
 import omniseller.omniseller_be.ai.service.AiPromptBuilder;
+import omniseller.omniseller_be.common.service.ContentRuleScanner;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
@@ -16,7 +16,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Service
 public class AiPromptBuilderImpl implements AiPromptBuilder {
@@ -29,12 +28,11 @@ public class AiPromptBuilderImpl implements AiPromptBuilder {
     private final PromptTemplates templates;
     private final String systemPrompt;
 
-    public AiPromptBuilderImpl(ObjectMapper objectMapper, AiGuardrails guardrails) {
+    public AiPromptBuilderImpl(ObjectMapper objectMapper, ContentRuleScanner contentRuleScanner) {
         this.objectMapper = objectMapper;
         this.templates = loadTemplates(objectMapper);
-        this.systemPrompt = loadText(SYSTEM_LOCATION).strip().replace(BANNED_PLACEHOLDER, guardrails.phrases().stream()
-            .map(phrase -> "\"" + phrase + "\"")
-            .collect(Collectors.joining(", ")));
+        this.systemPrompt = loadText(SYSTEM_LOCATION).strip().replace(BANNED_PLACEHOLDER,
+            String.join("; ", contentRuleScanner.info().labels()));
     }
 
     @Override

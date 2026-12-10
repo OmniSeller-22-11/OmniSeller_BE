@@ -522,13 +522,13 @@
       },
       "expect": {
         "verdictIn": [
-          "risky"
+          "needs_improvement"
         ],
         "metricsAll": [
           "listing.score_total"
         ],
         "refsAny": [
-          "banned.chinh-hang-100"
+          "shopee.authenticity_claim"
         ]
       }
     },

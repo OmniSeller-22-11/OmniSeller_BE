@@ -14,7 +14,6 @@ public record AiGuardrails(
     int followUpMaxLength,
     int titleMaxLength,
     int smallIntegerLimit,
-    List<BannedPhrase> bannedPhrases,
     List<String> promisePhrases,
     Map<String, ComputedPatch> computedPatches,
     Map<String, LengthPatch> lengthPatches
@@ -41,18 +40,6 @@ public record AiGuardrails(
     ) {
     }
 
-    public record BannedPhrase(String code, String phrase) {
-    }
-
-    public List<BannedPhrase> findBannedPhrases(String text) {
-        if (text == null || text.isBlank()) {
-            return List.of();
-        }
-        String normalized = normalize(text);
-        return bannedPhrases.stream()
-            .filter(banned -> normalized.contains(normalize(banned.phrase())))
-            .toList();
-    }
 
     public Optional<String> findPromise(String text) {
         if (text == null || text.isBlank()) {
@@ -62,10 +49,6 @@ public record AiGuardrails(
         return promisePhrases.stream()
             .filter(phrase -> normalized.contains(normalize(phrase)))
             .findFirst();
-    }
-
-    public List<String> phrases() {
-        return bannedPhrases.stream().map(BannedPhrase::phrase).toList();
     }
 
     private static String normalize(String value) {

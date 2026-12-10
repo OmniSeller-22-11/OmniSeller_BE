@@ -51,6 +51,8 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
     private static final String ADS_TEMPLATE = "ads_advice";
     private static final String PROMO_TEMPLATE = "promo_check";
     private static final String LISTING_TEMPLATE = "listing_check";
+    private static final String CONTENT_TEMPLATE = "content_check";
+    private static final String CONTENT_HIT_COUNT = "content.hit_count";
     private static final String PRODUCT_NAME = "product.name";
     private static final String TITLE_TOO_LONG = "title.too_long";
     private static final List<String> LISTING_CRITERIA = List.of("title", "description", "keywords", "category", "images");
@@ -94,6 +96,12 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
     private AiAnswer candidate(AiContext context, List<AiAnswerMetric> metrics) {
         if (!context.ruleHits().isEmpty()) {
             return bannedPhraseAnswer(context, metrics);
+        }
+        if (CONTENT_TEMPLATE.equals(context.template())) {
+            return answer("ok", "Chưa phát hiện vi phạm theo bộ luật nội dung",
+                List.of(new AiAnswerReason("Đoạn văn không khớp quy định nào của sàn hoặc luật quảng cáo trong bộ luật.",
+                    context.fact(CONTENT_HIT_COUNT).map(AiFact::key).orElse(null))),
+                metrics, List.of(), List.of());
         }
         if (LISTING_TEMPLATE.equals(context.template())) {
             Optional<AiAnswer> listing = listingAnswer(context, metrics);
@@ -362,19 +370,28 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
     private AiAnswer bannedPhraseAnswer(AiContext context, List<AiAnswerMetric> metrics) {
         List<AiAnswerReason> reasons = new ArrayList<>();
         List<String> codes = new ArrayList<>();
-        String masked = context.selectedText();
+        String rewritten = Normalizer.normalize(context.selectedText(), Normalizer.Form.NFC);
         for (AiRuleHit hit : context.ruleHits()) {
-            reasons.add(new AiAnswerReason("Cụm \"" + hit.phrase() + "\" vi phạm quy định quảng cáo của sàn.",
-                hit.code()));
-            codes.add(hit.code());
-            masked = mask(masked, hit.phrase());
+            String source = hit.source() == null ? "quy định quảng cáo của sàn" : hit.source();
+            if (reasons.size() < guardrails.maxReasons()) {
+                reasons.add(new AiAnswerReason("Cụm \"" + hit.phrase() + "\" vi phạm " + source + ".", hit.code()));
+            }
+            if (!codes.contains(hit.code())) {
+                codes.add(hit.code());
+            }
+            rewritten = replace(rewritten, hit.phrase(), hit.replacement() == null ? MASK : hit.replacement());
         }
-        List<AiAnswerSuggestion> suggestions = List.of(new AiAnswerSuggestion(
-            "Thay cụm từ bị cấm",
-            "Dùng từ ngữ trung lập để tránh bị gỡ sản phẩm.",
-            List.of(new AiAnswerPatch(SELECTED_TEXT, context.selectedText(), masked)),
+        rewritten = rewritten.replaceAll("[ \\t]{2,}", " ").replaceAll(" +([,.;:!?])", "$1").strip();
+        List<AiAnswerSuggestion> suggestions = rewritten.isEmpty() ? List.of() : List.of(new AiAnswerSuggestion(
+            "Viết lại đoạn vi phạm",
+            "Bỏ hoặc thay cụm từ vi phạm, phần còn để trống cần bạn viết lại bằng thông tin có thể chứng minh.",
+            List.of(new AiAnswerPatch(SELECTED_TEXT, context.selectedText(), rewritten)),
             null));
-        return answer("risky", "Đoạn văn có cụm từ bị cấm: \"" + context.ruleHits().getFirst().phrase() + "\"",
+        boolean critical = context.ruleHits().stream().anyMatch(hit -> hit.severity() == null
+            || "critical".equals(hit.severity()));
+        boolean warning = context.ruleHits().stream().anyMatch(hit -> "warning".equals(hit.severity()));
+        String verdict = critical ? "risky" : warning ? "needs_improvement" : "ok";
+        return answer(verdict, "Đoạn văn có cụm từ vi phạm: \"" + context.ruleHits().getFirst().phrase() + "\"",
             reasons, metrics, suggestions, codes);
     }
 
@@ -414,7 +431,11 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
 
     private static List<AiAnswerMetric> summaryMetrics(AiContext context) {
         List<AiAnswerMetric> metrics = new ArrayList<>();
-        for (String key : SUMMARY_METRICS) {
+        List<String> keys = new ArrayList<>(SUMMARY_METRICS);
+        if (CONTENT_TEMPLATE.equals(context.template())) {
+            keys.addFirst(CONTENT_HIT_COUNT);
+        }
+        for (String key : keys) {
             context.fact(key).ifPresent(fact ->
                 metrics.add(new AiAnswerMetric(fact.key(), fact.value(), fact.unit(), fact.source())));
         }
@@ -429,10 +450,10 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
         return value.stripTrailingZeros().toPlainString();
     }
 
-    private static String mask(String text, String phrase) {
-        String normalized = Normalizer.normalize(text, Normalizer.Form.NFC);
-        return Pattern.compile(Pattern.quote(phrase), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
-            .matcher(normalized)
-            .replaceAll(Matcher.quoteReplacement(MASK));
+    private static String replace(String text, String phrase, String replacement) {
+        return Pattern.compile(Pattern.quote(Normalizer.normalize(phrase, Normalizer.Form.NFC)),
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+            .matcher(text)
+            .replaceAll(Matcher.quoteReplacement(replacement));
     }
 }

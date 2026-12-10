@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class AiAnswerValidatorTest {
 
-    private final AiAnswerValidatorImpl validator = new AiAnswerValidatorImpl(AiTestFixtures.GUARDRAILS);
+    private final AiAnswerValidatorImpl validator = new AiAnswerValidatorImpl(AiTestFixtures.GUARDRAILS, AiTestFixtures.SCANNER);
     private final AiContext context = new AiContext("price_advice", null, null, "Bình 900ml giá 200000", "Ổn chưa?",
         Map.of("product", Map.of("name", "Bình giữ nhiệt 900ml")),
         List.of(AiTestFixtures.fact("product.price", "200000", "VND"),
@@ -70,7 +70,7 @@ class AiAnswerValidatorTest {
         AiAnswer promise = answer("Chắc chắn tăng đơn sau khi sửa", "Bình giữ nhiệt 900ml");
         AiAnswer invented = answer("Lãi sẽ đạt 80.000đ", "Bình giữ nhiệt 900ml");
 
-        assertThat(validator.validate(banned, context)).contains("rewrite contains banned phrase: giá rẻ nhất");
+        assertThat(validator.validate(banned, context)).contains("rewrite contains banned phrase: rẻ nhất");
         assertThat(validator.validate(promise, context)).contains("promises an outcome: chắc chắn tăng");
         assertThat(validator.validate(invented, context)).contains("number not backed by facts: 80.000");
     }

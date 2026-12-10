@@ -11,7 +11,7 @@
       "facts": [],
       "rule_hits": [
         {
-          "code": "banned.chua-benh",
+          "code": "law.medical_claim",
           "phrase": "chữa bệnh"
         }
       ],
@@ -39,11 +39,11 @@
       "facts": [],
       "rule_hits": [
         {
-          "code": "banned.gia-re-nhat",
-          "phrase": "giá rẻ nhất"
+          "code": "law.superlative",
+          "phrase": "rẻ nhất"
         },
         {
-          "code": "banned.tot-nhat-thi-truong",
+          "code": "law.superlative",
           "phrase": "tốt nhất thị trường"
         }
       ],

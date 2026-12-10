@@ -30,7 +30,8 @@ class AiEvalTest {
 
     private record Run(String caseName, int repeat, String verdict, boolean contract, boolean firstAttempt,
                        boolean verdictMatch, List<String> unmet, long latencyMs, int promptTokens,
-                       int completionTokens, BigDecimal costUsd, List<String> flags, String error) {
+                       int completionTokens, BigDecimal costUsd, List<String> flags, String error,
+                       AiEvalSuite.CodeCounts codes) {
     }
 
     @Test
@@ -45,6 +46,8 @@ class AiEvalTest {
         double minContract = Double.parseDouble(env("AI_EVAL_MIN_CONTRACT", "1.0"));
         double minVerdict = Double.parseDouble(env("AI_EVAL_MIN_VERDICT", "0.85"));
         long maxP95 = Long.parseLong(env("AI_EVAL_MAX_P95_MS", "6000"));
+        double minRecall = Double.parseDouble(env("AI_EVAL_MIN_RECALL", "0.95"));
+        double minPrecision = Double.parseDouble(env("AI_EVAL_MIN_PRECISION", "0.85"));
 
         List<String> failures = new ArrayList<>();
         for (String template : templates) {
@@ -87,6 +90,12 @@ class AiEvalTest {
             if (p95 > maxP95) {
                 failures.add(template + " p95 " + p95 + "ms > " + maxP95 + "ms");
             }
+            if (summary.get("rule_recall") instanceof Double recall && recall < minRecall) {
+                failures.add(template + " rule recall " + recall + " < " + minRecall);
+            }
+            if (summary.get("rule_precision") instanceof Double precision && precision < minPrecision) {
+                failures.add(template + " rule precision " + precision + " < " + minPrecision);
+            }
         }
         assertTrue(failures.isEmpty(), String.join("\n", failures));
     }
@@ -95,14 +104,20 @@ class AiEvalTest {
         try {
             AiGatewayResult result = gateway.answer(evalCase.context(), null);
             boolean contract = !result.fallback();
+            AiEvalSuite.CodeCounts codes = evalCase.expect().has("codes")
+                ? AiEvalSuite.count(AiEvalSuite.expectedCodes(evalCase.expect()),
+                    AiEvalSuite.ruleCodes(result.answer().ruleRefs()))
+                : null;
             return new Run(evalCase.name(), repeat, result.answer().verdict(), contract,
                 contract && result.attempts() == 1, AiEvalSuite.verdictMatches(evalCase.expect(), result.answer()),
                 AiEvalSuite.unmet(evalCase.expect(), result.answer()), result.usage().latencyMs(),
                 result.usage().promptTokens(), result.usage().completionTokens(), result.usage().costUsd(),
-                result.flags(), null);
+                result.flags(), null, codes);
         } catch (AiProviderException e) {
             return new Run(evalCase.name(), repeat, null, false, false, false, List.of("provider error"), 0, 0, 0,
-                BigDecimal.ZERO, List.of(), e.getReason() + ": " + e.getDetail());
+                BigDecimal.ZERO, List.of(), e.getReason() + ": " + e.getDetail(),
+                evalCase.expect().has("codes") ? AiEvalSuite.count(AiEvalSuite.expectedCodes(evalCase.expect()),
+                    Set.of()) : null);
         }
     }
 
@@ -138,6 +153,11 @@ class AiEvalTest {
         summary.put("avg_prompt_tokens", runs.stream().mapToInt(Run::promptTokens).average().orElse(0));
         summary.put("avg_completion_tokens", runs.stream().mapToInt(Run::completionTokens).average().orElse(0));
         summary.put("cost_usd", runs.stream().map(Run::costUsd).reduce(BigDecimal.ZERO, BigDecimal::add));
+        runs.stream().map(Run::codes).filter(codes -> codes != null).reduce(AiEvalSuite.CodeCounts::plus)
+            .ifPresent(codes -> {
+                summary.put("rule_recall", rate(Math.round(codes.recall() * 10_000), 10_000));
+                summary.put("rule_precision", rate(Math.round(codes.precision() * 10_000), 10_000));
+            });
         summary.put("vietnamese_rating", "manual");
         return summary;
     }

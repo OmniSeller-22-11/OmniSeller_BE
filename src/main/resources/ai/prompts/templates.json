@@ -1,11 +1,12 @@
 {
-  "version": "2026-12-10.6",
+  "version": "2026-12-10.7",
   "templates": {
     "general_qa": {
       "instruction": "Trả lời câu hỏi của người bán về đối tượng đang chọn, dựa trên dữ liệu shop đi kèm."
     },
     "content_check": {
-      "instruction": "Kiểm tra đoạn bôi đen theo quy định của sàn và luật quảng cáo Việt Nam. Nêu vi phạm, giải thích ngắn và đưa bản viết lại qua patch field selected_text."
+      "instruction": "Kiểm tra đoạn bôi đen theo bộ luật nội dung trong content_rules (có phiên bản và ngày hiệu lực). Mỗi vi phạm trong rule_hits phải có một reason với evidence_ref là mã vi phạm, nói rõ là quy định của sàn hay luật Việt Nam theo scope và source. Có vi phạm critical thì risky, chỉ có warning thì needs_improvement, không có vi phạm thì ok. Viết lại đoạn bôi đen qua patch field selected_text: dùng replacement của rule_hits khi có, bỏ hẳn cụm vi phạm khi không có, không thêm cam kết hay con số mới, bản viết lại không được còn cụm vi phạm nào.",
+      "requiredMetrics": ["content.hit_count"]
     },
     "listing_check": {
       "instruction": "Chấm listing theo năm tiêu chí: tiêu đề, mô tả, từ khoá, danh mục và hình ảnh, dựa trên điểm và findings của bộ luật listing trong facts. Nêu điểm tổng và tiêu chí yếu nhất, mỗi vấn đề dẫn về finding tương ứng. Nếu viết lại tiêu đề hoặc mô tả thì đưa patch field product.name hoặc product.description, giữ độ dài trong khoảng listing.title_min đến listing.title_max (mô tả trong khoảng listing.description_min đến listing.description_max), giữ đúng thông tin sản phẩm và không thêm cam kết. Nếu đang bôi đen một đoạn thì chỉ chấm và viết lại đoạn đó qua patch field selected_text.",

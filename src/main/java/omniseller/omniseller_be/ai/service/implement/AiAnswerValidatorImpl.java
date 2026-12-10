@@ -13,6 +13,7 @@ import omniseller.omniseller_be.ai.dto.context.AiRuleHit;
 import omniseller.omniseller_be.ai.enums.AiConfidence;
 import omniseller.omniseller_be.ai.service.AiAnswerValidator;
 import omniseller.omniseller_be.ai.support.NumberGrounding;
+import omniseller.omniseller_be.common.service.ContentRuleScanner;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -21,10 +22,13 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class AiAnswerValidatorImpl implements AiAnswerValidator {
@@ -37,13 +41,18 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
     private static final int MAX_VIOLATIONS = 10;
     private static final List<String> VERDICT_ORDER = List.of("ok", "needs_improvement", "risky");
     private static final String RATIO = "ratio";
+    private static final String INFO = "info";
     private static final String MONEY = "money";
     private static final String ANY = "any";
+    private static final String CONTENT_TEMPLATE = "content_check";
+    private static final Pattern QUOTED = Pattern.compile("\"([^\"]+)\"|“([^”]+)”");
 
     private final AiGuardrails guardrails;
+    private final ContentRuleScanner contentRuleScanner;
 
-    public AiAnswerValidatorImpl(AiGuardrails guardrails) {
+    public AiAnswerValidatorImpl(AiGuardrails guardrails, ContentRuleScanner contentRuleScanner) {
         this.guardrails = guardrails;
+        this.contentRuleScanner = contentRuleScanner;
     }
 
     @Override
@@ -64,7 +73,7 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
         checkRuleRefs(answer, context, violations);
         checkFollowUps(answer, violations);
         if (violations.isEmpty()) {
-            checkPromises(answer, violations);
+            checkPromises(answer, context, violations);
             checkNumbers(answer, context, violations);
         }
         return violations.stream().limit(MAX_VIOLATIONS).toList();
@@ -177,8 +186,9 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
             violations.add("patch.to is empty for " + patch.field());
             return;
         }
-        guardrails.findBannedPhrases(patch.to())
-            .forEach(banned -> violations.add("rewrite contains banned phrase: " + banned.phrase()));
+        contentRuleScanner.scan(patch.to(), null).stream()
+            .filter(hit -> !INFO.equals(hit.severity()))
+            .forEach(hit -> violations.add("rewrite contains banned phrase: " + hit.matched()));
         AiGuardrails.LengthPatch length = guardrails.lengthPatches().get(patch.field());
         if (length != null) {
             int size = patch.to().strip().length();
@@ -240,6 +250,9 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
         }
         Set<String> codes = new HashSet<>();
         context.ruleHits().forEach(hit -> codes.add(hit.code()));
+        if (CONTENT_TEMPLATE.equals(context.template())) {
+            contentRuleScanner.info().rules().forEach(rule -> codes.add(rule.code()));
+        }
         answer.ruleRefs().stream()
             .filter(code -> !codes.contains(code))
             .forEach(code -> violations.add("unknown rule_ref: " + code));
@@ -260,10 +273,27 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
         }
     }
 
-    private void checkPromises(AiAnswer answer, Set<String> violations) {
+    private void checkPromises(AiAnswer answer, AiContext context, Set<String> violations) {
+        String selected = context.selectedText() == null ? "" : context.selectedText().toLowerCase(Locale.ROOT);
         for (String text : narrative(answer)) {
-            guardrails.findPromise(text).ifPresent(phrase -> violations.add("promises an outcome: " + phrase));
+            guardrails.findPromise(withoutQuotedSelection(text, selected))
+                .ifPresent(phrase -> violations.add("promises an outcome: " + phrase));
         }
+    }
+
+    private static String withoutQuotedSelection(String text, String selected) {
+        if (text == null) {
+            return null;
+        }
+        Matcher matcher = QUOTED.matcher(text);
+        StringBuilder result = new StringBuilder();
+        while (matcher.find()) {
+            String quoted = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+            matcher.appendReplacement(result, selected.contains(quoted.toLowerCase(Locale.ROOT)) ? ""
+                : Matcher.quoteReplacement(matcher.group()));
+        }
+        matcher.appendTail(result);
+        return result.toString();
     }
 
     private void checkNumbers(AiAnswer answer, AiContext context, Set<String> violations) {
@@ -294,14 +324,22 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
         allowed.addAll(NumberGrounding.values(context.selectedText()));
         allowed.addAll(NumberGrounding.values(context.question()));
         allowed.addAll(NumberGrounding.values(context.contextLabel()));
-        for (Map<String, Object> object : context.objects().values()) {
-            for (Object value : object.values()) {
-                if (value instanceof String text) {
-                    allowed.addAll(NumberGrounding.values(text));
-                }
+        context.ruleHits().forEach(hit -> {
+            allowed.addAll(NumberGrounding.values(hit.phrase()));
+            allowed.addAll(NumberGrounding.values(hit.source()));
+        });
+        context.objects().values().forEach(object -> collectNumbers(object, allowed));
+        return allowed;
+    }
+
+    private static void collectNumbers(Object value, List<BigDecimal> allowed) {
+        switch (value) {
+            case String text -> allowed.addAll(NumberGrounding.values(text));
+            case Map<?, ?> map -> map.values().forEach(item -> collectNumbers(item, allowed));
+            case Iterable<?> items -> items.forEach(item -> collectNumbers(item, allowed));
+            case null, default -> {
             }
         }
-        return allowed;
     }
 
     private static Set<String> allowedReferences(AiContext context) {

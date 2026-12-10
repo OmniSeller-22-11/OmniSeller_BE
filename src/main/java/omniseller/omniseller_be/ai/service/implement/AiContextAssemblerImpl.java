@@ -17,9 +17,12 @@ import omniseller.omniseller_be.ai.dto.request.AiPriceInputs;
 import omniseller.omniseller_be.ai.enums.AiConfidence;
 import omniseller.omniseller_be.ai.enums.AiTemplate;
 import omniseller.omniseller_be.ai.service.AiContextAssembler;
+import omniseller.omniseller_be.common.dto.ContentRuleHit;
+import omniseller.omniseller_be.common.dto.ContentRulePackInfo;
 import omniseller.omniseller_be.common.exception.BadRequestException;
 import omniseller.omniseller_be.common.exception.FeatureLockedException;
 import omniseller.omniseller_be.common.exception.FeatureNotAvailableException;
+import omniseller.omniseller_be.common.service.ContentRuleScanner;
 import omniseller.omniseller_be.order.dto.response.ShopOrderStatsResponse;
 import omniseller.omniseller_be.order.service.OrderService;
 import omniseller.omniseller_be.product.dto.ProfitBreakdown;
@@ -72,6 +75,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private static final String SOURCE_ADS = "ads_report";
     private static final String SOURCE_PROMOTION = "promotion_simulation";
     private static final String SOURCE_LISTING = "listing_rules";
+    private static final String SOURCE_CONTENT = "content_rule_pack";
     private static final String POINTS = "điểm";
     static final String LISTING_SCORE = "listing.score_total";
     static final String LISTING_TITLE_LENGTH = "listing.title_length";
@@ -134,6 +138,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private final AdCampaignService adCampaignService;
     private final PromotionService promotionService;
     private final ListingCheckService listingCheckService;
+    private final ContentRuleScanner contentRuleScanner;
     private final AiGuardrails guardrails;
     private final AiProperties.Context settings;
 
@@ -145,6 +150,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
                                   AdCampaignService adCampaignService,
                                   PromotionService promotionService,
                                   ListingCheckService listingCheckService,
+                                  ContentRuleScanner contentRuleScanner,
                                   AiGuardrails guardrails,
                                   AiProperties properties) {
         this.productService = productService;
@@ -155,6 +161,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         this.adCampaignService = adCampaignService;
         this.promotionService = promotionService;
         this.listingCheckService = listingCheckService;
+        this.contentRuleScanner = contentRuleScanner;
         this.guardrails = guardrails;
         this.settings = properties.context();
     }
@@ -208,9 +215,12 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             SOURCE_TEXT);
         builder.fact("text.title_limit", "Giới hạn độ dài tiêu đề", BigDecimal.valueOf(guardrails.titleMaxLength()),
             CHARACTERS, SOURCE_RULES);
-        List<AiRuleHit> ruleHits = guardrails.findBannedPhrases(selected).stream()
-            .map(banned -> new AiRuleHit(banned.code(), banned.phrase()))
+        List<ContentRuleHit> hits = contentRuleScanner.scan(selected, shop == null ? null : shop.channel().toJson());
+        List<AiRuleHit> ruleHits = hits.stream()
+            .map(hit -> new AiRuleHit(hit.code(), hit.matched(), hit.severity(), hit.scope(), hit.source(),
+                hit.replacement()))
             .toList();
+        addContentRules(hits, shop == null ? null : shop.channel().toJson(), builder);
         return new AiContext(
             template.toJson(),
             blankToNull(request.screen()),
@@ -518,6 +528,50 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         } catch (BadRequestException | FeatureNotAvailableException | FeatureLockedException e) {
             return Optional.empty();
         }
+    }
+
+    private void addContentRules(List<ContentRuleHit> hits, String channel, Builder builder) {
+        ContentRulePackInfo pack = contentRuleScanner.info();
+        Map<String, Object> object = new LinkedHashMap<>();
+        object.put("version", pack.version());
+        object.put("effective_from", pack.effectiveFrom().toString());
+        object.put("hits", hits.stream().map(hit -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("code", hit.code());
+            item.put("matched", hit.matched());
+            item.put("severity", hit.severity());
+            item.put("scope", hit.scope());
+            item.put("source", hit.source());
+            item.put("reason", hit.reason());
+            item.put("replacement", hit.replacement());
+            return item;
+        }).toList());
+        if (builder.template == AiTemplate.CONTENT_CHECK) {
+            object.put("catalog", contentRuleScanner.catalog(channel).stream().map(rule -> {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("code", rule.code());
+                item.put("scope", rule.scope());
+                item.put("severity", rule.severity());
+                item.put("label", rule.label());
+                item.put("source", rule.source());
+                return item;
+            }).toList());
+        }
+        builder.objects.put("content_rules", object);
+        builder.fact("content.hit_count", "Số vi phạm nội dung", BigDecimal.valueOf(hits.size()), "lỗi", SOURCE_CONTENT);
+        builder.fact("content.critical_count", "Số vi phạm nghiêm trọng",
+            BigDecimal.valueOf(hits.stream().filter(hit -> CRITICAL.equals(hit.severity())).count()), "lỗi",
+            SOURCE_CONTENT);
+        hits.stream().map(ContentRuleHit::code).distinct().forEach(code -> {
+            ContentRuleHit hit = hits.stream().filter(item -> item.code().equals(code)).findFirst().orElseThrow();
+            String floor = switch (hit.severity()) {
+                case CRITICAL -> FLOOR_RISKY;
+                case WARNING -> FLOOR_NEEDS_IMPROVEMENT;
+                default -> null;
+            };
+            builder.finding("content." + code, hit.severity(),
+                "Cụm \"%s\" vi phạm: %s (%s)".formatted(hit.matched(), hit.reason(), hit.source()), false, floor);
+        });
     }
 
     private void addListing(ProductResponse product, ShopPricingProfile shop, Builder builder) {

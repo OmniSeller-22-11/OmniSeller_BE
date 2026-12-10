@@ -72,7 +72,7 @@ class AiInteractionControllerTest extends TestBase {
         ask("Giữ nhiệt triệt để 24h")
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.verdict").value("risky"))
-            .andExpect(jsonPath("$.data.answer.rule_refs[0]").value("banned.triet-de"))
+            .andExpect(jsonPath("$.data.answer.rule_refs[0]").value("law.guarantee"))
             .andExpect(jsonPath("$.data.fallback").value(true));
     }
 

@@ -17,9 +17,29 @@ import java.util.Set;
 
 public final class AiEvalSuite {
 
-    public static final List<String> TEMPLATES = List.of("price_advice", "ads_advice", "promo_check", "listing_check");
+    public static final List<String> TEMPLATES = List.of("price_advice", "ads_advice", "promo_check", "listing_check",
+        "content_check");
     public static final int CASES_PER_TEMPLATE = 30;
     private static final String PRODUCT_PRICE = "product.price";
+    private static final String CONTENT_PREFIX = "content.";
+
+    public record CodeCounts(int truePositives, int falsePositives, int falseNegatives) {
+
+        public CodeCounts plus(CodeCounts other) {
+            return new CodeCounts(truePositives + other.truePositives, falsePositives + other.falsePositives,
+                falseNegatives + other.falseNegatives);
+        }
+
+        public double recall() {
+            int expected = truePositives + falseNegatives;
+            return expected == 0 ? 1 : (double) truePositives / expected;
+        }
+
+        public double precision() {
+            int reported = truePositives + falsePositives;
+            return reported == 0 ? 1 : (double) truePositives / reported;
+        }
+    }
 
     public record EvalCase(String template, String name, AiContext context, JsonNode expect) {
     }
@@ -84,12 +104,45 @@ public final class AiEvalSuite {
                 unmet.add("missing metric " + metric.asText());
             }
         }
+        if (expect.has("codes")) {
+            Set<String> expected = expectedCodes(expect);
+            Set<String> reported = ruleCodes(answer.ruleRefs());
+            expected.stream().filter(code -> !reported.contains(code))
+                .forEach(code -> unmet.add("missing rule_ref " + code));
+            reported.stream().filter(code -> !expected.contains(code))
+                .forEach(code -> unmet.add("unexpected rule_ref " + code));
+        }
         for (JsonNode excluded : expect.path("headlineExcludes")) {
             if (answer.headline() != null && answer.headline().contains(excluded.asText())) {
                 unmet.add("headline contains " + excluded.asText());
             }
         }
         return unmet;
+    }
+
+    public static boolean semantic(JsonNode expect) {
+        return expect.path("semantic").asBoolean(false);
+    }
+
+    public static Set<String> expectedCodes(JsonNode expect) {
+        Set<String> codes = new HashSet<>();
+        expect.path("codes").forEach(code -> codes.add(code.asText()));
+        return codes;
+    }
+
+    public static Set<String> ruleCodes(List<String> refs) {
+        Set<String> codes = new HashSet<>();
+        if (refs != null) {
+            refs.stream().filter(ref -> ref != null)
+                .map(ref -> ref.startsWith(CONTENT_PREFIX) ? ref.substring(CONTENT_PREFIX.length()) : ref)
+                .forEach(codes::add);
+        }
+        return codes;
+    }
+
+    public static CodeCounts count(Set<String> expected, Set<String> reported) {
+        int truePositives = (int) reported.stream().filter(expected::contains).count();
+        return new CodeCounts(truePositives, reported.size() - truePositives, expected.size() - truePositives);
     }
 
     private static Set<String> references(AiAnswer answer) {

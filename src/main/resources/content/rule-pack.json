@@ -1,0 +1,140 @@
+{
+  "version": "v1",
+  "effectiveFrom": "2026-12-10",
+  "reviewNote": "Bản v1 do đội sản phẩm soạn, cần luật sư rà soát và đối chiếu bản hợp nhất Luật Quảng cáo sau Luật 75/2025/QH15 (hiệu lực 01/01/2026) trước khi coi là căn cứ pháp lý",
+  "rules": [
+    {
+      "code": "law.superlative",
+      "scope": "law_vn",
+      "severity": "critical",
+      "label": "từ ngữ \"nhất\", \"duy nhất\", \"số 1\", \"đỉnh cao\" khi không có tài liệu chứng minh",
+      "source": "Luật Quảng cáo 2012, Điều 8 khoản 11; Thông tư 10/2013/TT-BVHTTDL",
+      "sourceUrl": "https://luatvietnam.vn/tin-phap-luat/khi-nao-duoc-dung-tu-nhat-so-1-trong-quang-cao-230-18080-article.html",
+      "reason": "dùng từ \"nhất\", \"duy nhất\", \"số một\" khi chưa có tài liệu hợp pháp chứng minh",
+      "patterns": [
+        { "regex": "(?<![\\p{L}])(tốt|rẻ|đẹp|bền|xịn|chất lượng|uy tín|hiệu quả|an toàn|cao cấp|mạnh|nhanh|hot|bán chạy|thơm|mềm|nhẹ)\\s+nhất(\\s+(thị trường|việt nam|vn|thế giới|hiện nay))?", "replacement": "$1" },
+        { "regex": "nhất\\s+(thị trường|việt nam|vn|thế giới|hiện nay)", "replacement": "" },
+        { "regex": "(?<![\\p{L}])đỉnh\\s*cao(?![\\p{L}])", "replacement": "" },
+        { "regex": "duy nhất", "replacement": "" },
+        { "regex": "(?<!size\\s)(?<!cỡ\\s)số\\s*(1|một)(?![\\p{L}\\p{N}])", "replacement": "" },
+        { "regex": "(?<![\\p{L}\\p{N}])(no\\.?\\s*1|number\\s*(1|one)|top\\s*1)(?![\\p{L}\\p{N}])", "replacement": "" },
+        { "regex": "#\\s*1(?![\\p{N}])", "replacement": "" }
+      ]
+    },
+    {
+      "code": "law.medical_claim",
+      "scope": "law_vn",
+      "severity": "critical",
+      "label": "công dụng chữa bệnh cho sản phẩm không phải thuốc",
+      "source": "Nghị định 15/2018/NĐ-CP về thực phẩm bảo vệ sức khoẻ; quy định quản lý mỹ phẩm của Bộ Y tế",
+      "reason": "nêu công dụng chữa, trị bệnh hoặc thay thế thuốc cho sản phẩm không phải thuốc",
+      "patterns": [
+        { "regex": "(chữa|trị|điều trị)\\s*(khỏi|dứt điểm|tận gốc)?\\s*(bệnh|ung thư|tiểu đường|huyết áp|xương khớp|dạ dày|mất ngủ|gout)" },
+        { "regex": "trị\\s*dứt\\s*điểm" },
+        { "regex": "đặc\\s*trị" },
+        { "regex": "thay\\s*thế\\s*thuốc" },
+        { "regex": "khỏi\\s*hẳn" }
+      ]
+    },
+    {
+      "code": "law.guarantee",
+      "scope": "law_vn",
+      "severity": "critical",
+      "label": "cam kết hiệu quả tuyệt đối (\"triệt để\", \"vĩnh viễn\")",
+      "source": "Luật Quảng cáo 2012, Điều 8 (cấm quảng cáo không đúng hoặc gây nhầm lẫn về chất lượng, công dụng)",
+      "reason": "cam kết hiệu quả tuyệt đối dễ bị coi là gây nhầm lẫn về công dụng",
+      "patterns": [
+        { "regex": "cam\\s*kết\\s*(hiệu\\s*quả|khỏi|tăng|giảm|trắng)" },
+        { "regex": "100%\\s*(hiệu\\s*quả|khỏi|an\\s*toàn|thành\\s*công)" },
+        { "regex": "hiệu\\s*quả\\s*ngay\\s*(lập\\s*tức|sau)" },
+        { "regex": "vĩnh\\s*viễn" },
+        { "regex": "triệt\\s*để" }
+      ]
+    },
+    {
+      "code": "law.comparison",
+      "scope": "law_vn",
+      "severity": "warning",
+      "label": "so sánh trực tiếp với sản phẩm cùng loại",
+      "source": "Luật Quảng cáo 2012, Điều 8 (cấm so sánh trực tiếp với sản phẩm cùng loại của tổ chức, cá nhân khác)",
+      "reason": "so sánh trực tiếp với sản phẩm của người khác",
+      "patterns": [
+        { "regex": "hơn\\s*(hẳn|tất\\s*cả)\\s*(các\\s*)?(hãng|thương\\s*hiệu|sản\\s*phẩm|shop)\\s*khác" },
+        { "regex": "(đánh\\s*bại|vượt\\s*mặt)\\s*(mọi|tất\\s*cả)?\\s*đối\\s*thủ" },
+        { "regex": "không\\s*(có\\s*)?đối\\s*thủ" }
+      ]
+    },
+    {
+      "code": "shopee.off_platform",
+      "scope": "shopee",
+      "severity": "critical",
+      "label": "thông tin liên hệ hoặc điều hướng giao dịch ngoài sàn",
+      "source": "Chính sách đăng bán Shopee: không giao dịch ngoài sàn",
+      "reason": "để số điện thoại, Zalo hoặc đường link kéo khách giao dịch ngoài Shopee",
+      "patterns": [
+        { "regex": "(?<![\\p{N}])(\\+?84|0)([\\s.-]?\\d){9}(?![\\p{N}])" },
+        { "regex": "(?<![\\p{L}])(zalo|za lô|zép lào|messenger|telegram)(?![\\p{L}])" },
+        { "regex": "(https?://|www\\.|facebook\\.com|fb\\.com|bit\\.ly)" }
+      ]
+    },
+    {
+      "code": "shopee.counterfeit",
+      "scope": "shopee",
+      "severity": "critical",
+      "label": "hàng giả, hàng nhái",
+      "source": "Chính sách hàng giả, hàng nhái của Shopee",
+      "reason": "mô tả sản phẩm là hàng nhái, fake hoặc replica",
+      "patterns": [
+        { "regex": "(?<![\\p{L}])(super\\s*fake|fake|replica|rep\\s*1\\s*:\\s*1|hàng\\s*nhái|like\\s*auth)(?![\\p{L}])" }
+      ]
+    },
+    {
+      "code": "shopee.authenticity_claim",
+      "scope": "shopee",
+      "severity": "warning",
+      "label": "khẳng định \"chính hãng 100%\" khi chưa có giấy tờ",
+      "source": "Chính sách hàng giả, hàng nhái của Shopee",
+      "reason": "khẳng định chính hãng tuyệt đối cần giấy tờ phân phối hoặc uỷ quyền",
+      "patterns": [
+        { "regex": "(chính\\s*hãng|auth|authentic)\\s*100\\s*%", "replacement": "$1" },
+        { "regex": "100\\s*%\\s*(chính\\s*hãng|auth|authentic)", "replacement": "$1" }
+      ]
+    },
+    {
+      "code": "tiktok.off_platform",
+      "scope": "tiktok_shop",
+      "severity": "critical",
+      "label": "thông tin liên hệ hoặc điều hướng giao dịch ngoài sàn",
+      "source": "Chính sách nội dung TikTok Shop: không điều hướng giao dịch ra ngoài nền tảng",
+      "reason": "để số điện thoại, Zalo hoặc đường link kéo khách giao dịch ngoài TikTok Shop",
+      "patterns": [
+        { "regex": "(?<![\\p{N}])(\\+?84|0)([\\s.-]?\\d){9}(?![\\p{N}])" },
+        { "regex": "(?<![\\p{L}])(zalo|za lô|zép lào|messenger|telegram)(?![\\p{L}])" },
+        { "regex": "(https?://|www\\.|facebook\\.com|fb\\.com|bit\\.ly)" }
+      ]
+    },
+    {
+      "code": "tiktok.counterfeit",
+      "scope": "tiktok_shop",
+      "severity": "critical",
+      "label": "hàng giả, hàng nhái",
+      "source": "Chính sách sở hữu trí tuệ và hàng giả của TikTok Shop",
+      "reason": "mô tả sản phẩm là hàng nhái, fake hoặc replica",
+      "patterns": [
+        { "regex": "(?<![\\p{L}])(super\\s*fake|fake|replica|rep\\s*1\\s*:\\s*1|hàng\\s*nhái|like\\s*auth)(?![\\p{L}])" }
+      ]
+    },
+    {
+      "code": "tiktok.authenticity_claim",
+      "scope": "tiktok_shop",
+      "severity": "warning",
+      "label": "khẳng định \"chính hãng 100%\" khi chưa có giấy tờ",
+      "source": "Chính sách sở hữu trí tuệ và hàng giả của TikTok Shop",
+      "reason": "khẳng định chính hãng tuyệt đối cần giấy tờ phân phối hoặc uỷ quyền",
+      "patterns": [
+        { "regex": "(chính\\s*hãng|auth|authentic)\\s*100\\s*%", "replacement": "$1" },
+        { "regex": "100\\s*%\\s*(chính\\s*hãng|auth|authentic)", "replacement": "$1" }
+      ]
+    }
+  ]
+}
