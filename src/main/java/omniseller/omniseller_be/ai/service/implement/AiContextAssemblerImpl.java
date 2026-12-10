@@ -4,8 +4,10 @@ import omniseller.omniseller_be.ai.config.AiGuardrails;
 import omniseller.omniseller_be.ai.config.AiProperties;
 import omniseller.omniseller_be.ai.dto.context.AiContext;
 import omniseller.omniseller_be.ai.dto.context.AiFact;
+import omniseller.omniseller_be.ai.dto.context.AiFinding;
 import omniseller.omniseller_be.ai.dto.context.AiRuleHit;
 import omniseller.omniseller_be.ai.dto.request.AiInteractionRequest;
+import omniseller.omniseller_be.ai.dto.request.AiPriceInputs;
 import omniseller.omniseller_be.ai.enums.AiConfidence;
 import omniseller.omniseller_be.ai.enums.AiTemplate;
 import omniseller.omniseller_be.ai.service.AiContextAssembler;
@@ -33,6 +35,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -57,9 +60,17 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private static final String NOTE_PRODUCT_LOCKED = "Gói hiện tại chưa mở dữ liệu sản phẩm";
     private static final String NOTE_PRICING_LOCKED = "Gói hiện tại chưa mở máy tính lãi";
     private static final String NOTE_MISSING_COST = "Chưa có giá vốn nên chưa tính được lãi";
+    private static final String NOTE_TRIAL_INPUTS = "Giá, giá vốn hoặc chi phí đang là số người bán nhập thử trên màn hình, chưa lưu";
     private static final String NOTE_MISSING_SHOP = "Chưa chọn gian hàng nên chưa áp bảng phí";
     private static final String NOTE_MISSING_FEES = "Bảng phí còn thiếu: %s";
     private static final String NOTE_SHORT_HISTORY = "Dữ liệu đơn mới có %d ngày, dưới %d ngày";
+    private static final String CRITICAL = "critical";
+    private static final String WARNING = "warning";
+    private static final String INFO = "info";
+    private static final String FLOOR_RISKY = "risky";
+    private static final String FLOOR_NEEDS_IMPROVEMENT = "needs_improvement";
+    private static final Set<AiTemplate> PRICE_TEMPLATES =
+        Set.of(AiTemplate.PRICE_ADVICE, AiTemplate.ADS_ADVICE, AiTemplate.PROMO_CHECK);
 
     private final ProductService productService;
     private final PricingService pricingService;
@@ -88,10 +99,11 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     @Override
     public AiContext assemble(UUID workspaceId, AiInteractionRequest request) {
         AiTemplate template = resolveTemplate(request.template());
-        Builder builder = new Builder();
+        Builder builder = new Builder(template);
         builder.patchFields.add(AiFallbackAnswerFactoryImpl.SELECTED_TEXT);
 
-        ProductResponse product = request.productId() == null ? null : loadProduct(workspaceId, request.productId(), builder);
+        ProductResponse product = request.productId() == null ? null
+            : withInputs(loadProduct(workspaceId, request.productId(), builder), request.priceInputs(), builder);
         ShopPricingProfile shop = request.shopId() == null ? null : shopService.getPricingProfile(workspaceId, request.shopId());
         if (product != null) {
             addProduct(product, builder);
@@ -105,8 +117,9 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         if (product != null && product.costOfGoods() != null && product.price() != null && product.price() > 0) {
             if (shop == null) {
                 builder.notes.add(NOTE_MISSING_SHOP);
+                builder.finding("shop.missing", WARNING, NOTE_MISSING_SHOP, true, FLOOR_NEEDS_IMPROVEMENT);
             } else {
-                addPricing(workspaceId, product, shop, stats, builder);
+                addPricing(workspaceId, product, shop, stats, request.priceInputs(), builder);
             }
         }
         if (product == null && shop == null) {
@@ -129,6 +142,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             builder.objects,
             List.copyOf(builder.facts),
             ruleHits,
+            List.copyOf(builder.findings),
             List.copyOf(builder.patchFields),
             builder.ceiling.toJson(),
             List.copyOf(builder.notes));
@@ -151,6 +165,18 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         }
     }
 
+    private static ProductResponse withInputs(ProductResponse product, AiPriceInputs inputs, Builder builder) {
+        if (product == null || inputs == null) {
+            return product;
+        }
+        builder.notes.add(NOTE_TRIAL_INPUTS);
+        return new ProductResponse(product.id(), product.sku(), product.name(), product.description(),
+            product.categoryPath(), product.brand(), product.images(), product.tags(),
+            inputs.price() == null ? product.price() : inputs.price(), product.originalPrice(),
+            inputs.costOfGoods() == null ? product.costOfGoods() : inputs.costOfGoods(), product.stock(),
+            product.stockStatus(), product.status(), product.createdAt(), product.updatedAt());
+    }
+
     private void addProduct(ProductResponse product, Builder builder) {
         Map<String, Object> object = new LinkedHashMap<>();
         object.put("sku", product.sku());
@@ -171,6 +197,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
                 SOURCE_PRODUCT);
         } else {
             builder.notes.add(NOTE_MISSING_COST);
+            builder.finding("cost.missing", WARNING, NOTE_MISSING_COST, true, FLOOR_NEEDS_IMPROVEMENT);
             builder.lower(AiConfidence.LOW);
         }
         if (product.stock() != null) {
@@ -198,21 +225,26 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             builder.fact("orders.delivered_rate_pct", "Tỷ lệ giao thành công", rate, PERCENT, SOURCE_ORDERS));
         if (stats.dataSpanDays() < settings.minDataDays()) {
             builder.notes.add(NOTE_SHORT_HISTORY.formatted(stats.dataSpanDays(), settings.minDataDays()));
+            builder.finding("history.short", INFO, "Dữ liệu đơn chưa đủ số ngày tối thiểu để kết luận", false, null);
             builder.lower(AiConfidence.LOW);
         }
     }
 
     private void addPricing(UUID workspaceId, ProductResponse product, ShopPricingProfile shop,
-                            ShopOrderStatsResponse stats, Builder builder) {
+                            ShopOrderStatsResponse stats, AiPriceInputs inputs, Builder builder) {
         Optional<CostProfileResponse> costProfile = loadCostProfile(workspaceId, product.id(), shop.shopId(), builder);
         if (costProfile.isEmpty() && builder.pricingLocked) {
             return;
         }
-        Long shipping = costProfile.map(CostProfileResponse::shippingCost).orElse(null);
-        Long adCost = costProfile.map(CostProfileResponse::adCostPerOrder).orElse(null);
+        Long shipping = inputs != null && inputs.shippingCost() != null ? inputs.shippingCost()
+            : costProfile.map(CostProfileResponse::shippingCost).orElse(null);
+        Long adCost = inputs != null && inputs.adCostPerOrder() != null ? inputs.adCostPerOrder()
+            : costProfile.map(CostProfileResponse::adCostPerOrder).orElse(null);
         BigDecimal delivered = stats == null ? null : deliveredRate(stats).orElse(null);
+        BigDecimal target = inputs != null && inputs.targetMarginPct() != null ? inputs.targetMarginPct()
+            : settings.targetMarginPct();
         PricingResponse pricing = pricingService.calculate(workspaceId,
-            pricingRequest(shop.shopId(), product.price(), product.costOfGoods(), shipping, adCost, delivered));
+            pricingRequest(shop.shopId(), product.price(), product.costOfGoods(), shipping, adCost, delivered, target));
         ProfitBreakdown breakdown = pricing.breakdown();
         builder.fact("pricing.total_fees", "Tổng phí sàn và thuế mỗi đơn", BigDecimal.valueOf(breakdown.totalFees()), VND,
             SOURCE_CALCULATOR);
@@ -235,9 +267,11 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         if (pricing.breakevenPrice() != null) {
             builder.fact("pricing.breakeven_price", "Giá hoà vốn", BigDecimal.valueOf(pricing.breakevenPrice()), VND,
                 SOURCE_CALCULATOR);
+            builder.fact("pricing.price_headroom", "Chênh lệch giá bán so với giá hoà vốn",
+                BigDecimal.valueOf(product.price() - pricing.breakevenPrice()), VND, SOURCE_CALCULATOR);
         }
         builder.fact(AiFallbackAnswerFactoryImpl.TARGET_MARGIN_PCT, "Biên lãi mục tiêu",
-            scale(settings.targetMarginPct()), PERCENT, SOURCE_CALCULATOR);
+            scale(target), PERCENT, SOURCE_CALCULATOR);
         if (pricing.targetRoas() != null) {
             builder.fact("pricing.target_roas", "ROAS mục tiêu", scale(pricing.targetRoas()), TIMES, SOURCE_CALCULATOR);
         }
@@ -245,16 +279,35 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             builder.fact(AiFallbackAnswerFactoryImpl.PRICE_FOR_TARGET, "Giá để đạt biên mục tiêu",
                 BigDecimal.valueOf(pricing.priceForTargetMargin()), VND, SOURCE_CALCULATOR);
             PricingResponse atTarget = pricingService.calculate(workspaceId, pricingRequest(shop.shopId(),
-                pricing.priceForTargetMargin(), product.costOfGoods(), shipping, adCost, delivered));
+                pricing.priceForTargetMargin(), product.costOfGoods(), shipping, adCost, delivered, target));
             builder.fact(AiFallbackAnswerFactoryImpl.PROFIT_GAIN_AT_TARGET, "Lãi thêm mỗi đơn nếu đổi sang giá mục tiêu",
                 BigDecimal.valueOf(atTarget.breakdown().profitAfterAds() - breakdown.profitAfterAds()), VND,
                 SOURCE_CALCULATOR);
+            builder.fact(AiFallbackAnswerFactoryImpl.MARGIN_AT_TARGET, "Biên lãi sau quảng cáo ở giá mục tiêu",
+                scale(atTarget.breakdown().profitAfterAdsPct()), PERCENT, SOURCE_CALCULATOR);
         }
+        addPriceFindings(breakdown, target, builder);
         if (!pricing.missingFeeTypes().isEmpty()) {
-            builder.notes.add(NOTE_MISSING_FEES.formatted(pricing.missingFeeTypes().stream()
+            String missing = NOTE_MISSING_FEES.formatted(pricing.missingFeeTypes().stream()
                 .map(type -> type.toJson())
-                .toList()));
+                .toList());
+            builder.notes.add(missing);
+            builder.finding("fees.missing", WARNING, missing, false, null);
             builder.lower(AiConfidence.LOW);
+        }
+    }
+
+    private void addPriceFindings(ProfitBreakdown breakdown, BigDecimal target, Builder builder) {
+        if (breakdown.contributionMargin() <= 0) {
+            builder.finding("price.below_breakeven", CRITICAL,
+                "Giá bán chưa bù đủ giá vốn, phí sàn, thuế và vận chuyển", true, FLOOR_RISKY);
+        } else if (breakdown.profitAfterAds() < 0) {
+            builder.finding("price.loss_after_ads", CRITICAL,
+                "Có lãi trước quảng cáo nhưng chi phí quảng cáo mỗi đơn làm lỗ", true, FLOOR_RISKY);
+        } else if (breakdown.profitAfterAdsPct() != null
+            && breakdown.profitAfterAdsPct().compareTo(target) < 0) {
+            builder.finding("price.margin_below_target", WARNING,
+                "Biên lãi sau quảng cáo thấp hơn biên mục tiêu", true, FLOOR_NEEDS_IMPROVEMENT);
         }
     }
 
@@ -271,10 +324,10 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         }
     }
 
-    private PricingRequest pricingRequest(UUID shopId, Long price, Long cost, Long shipping, Long adCost,
-                                          BigDecimal deliveredRatePct) {
+    private static PricingRequest pricingRequest(UUID shopId, Long price, Long cost, Long shipping, Long adCost,
+                                                 BigDecimal deliveredRatePct, BigDecimal target) {
         return new PricingRequest(shopId, price, cost, shipping, null, null, adCost, null, deliveredRatePct,
-            settings.targetMarginPct());
+            target);
     }
 
     private Optional<BigDecimal> deliveredRate(ShopOrderStatsResponse stats) {
@@ -314,12 +367,23 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     }
 
     private static final class Builder {
+        private final AiTemplate template;
         private final Map<String, Map<String, Object>> objects = new LinkedHashMap<>();
         private final List<AiFact> facts = new ArrayList<>();
+        private final List<AiFinding> findings = new ArrayList<>();
         private final List<String> notes = new ArrayList<>();
         private final List<String> patchFields = new ArrayList<>();
         private AiConfidence ceiling = AiConfidence.HIGH;
         private boolean pricingLocked;
+
+        private Builder(AiTemplate template) {
+            this.template = template;
+        }
+
+        private void finding(String code, String severity, String message, boolean priceRelated, String floor) {
+            boolean enforce = floor != null && (!priceRelated || PRICE_TEMPLATES.contains(template));
+            findings.add(new AiFinding(code, severity, message, enforce ? floor : null));
+        }
 
         private void fact(String key, String label, BigDecimal value, String unit, String source) {
             facts.add(new AiFact(key, label, value, unit, source));

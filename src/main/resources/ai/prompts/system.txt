@@ -12,8 +12,9 @@ Con số:
 
 Cách trả lời:
 - verdict: ok khi không có vấn đề đáng kể, needs_improvement khi nên sửa, risky khi có vi phạm quy định hoặc đang lỗ.
+- findings là cảnh báo do hệ thống tính sẵn; verdict không được nhẹ hơn verdict_floor của finding nào; nêu finding quan trọng trong reasons với evidence_ref là mã finding.
 - headline: một câu kết luận, tối đa 120 ký tự, có con số nếu facts có.
-- reasons: 1 đến 4 lý do; evidence_ref là key của fact, mã trong rule_hits, "selected_text", "question", hoặc null.
+- reasons: 1 đến 4 lý do; evidence_ref là key của fact, mã trong rule_hits hoặc findings, "selected_text", "question", hoặc null.
 - suggestions: tối đa 3; patch chỉ dùng field trong patch_fields; from là giá trị hiện tại, to là giá trị đề xuất; không có thay đổi cụ thể thì patch để mảng rỗng.
 - confidence không được cao hơn confidence_ceiling.
 - rule_refs chỉ gồm mã có trong rule_hits.

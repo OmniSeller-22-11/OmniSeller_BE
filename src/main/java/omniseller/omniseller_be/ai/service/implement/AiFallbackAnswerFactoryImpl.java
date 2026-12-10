@@ -8,6 +8,7 @@ import omniseller.omniseller_be.ai.dto.answer.AiAnswerReason;
 import omniseller.omniseller_be.ai.dto.answer.AiAnswerSuggestion;
 import omniseller.omniseller_be.ai.dto.context.AiContext;
 import omniseller.omniseller_be.ai.dto.context.AiFact;
+import omniseller.omniseller_be.ai.dto.context.AiFinding;
 import omniseller.omniseller_be.ai.dto.context.AiRuleHit;
 import omniseller.omniseller_be.ai.enums.AiConfidence;
 import omniseller.omniseller_be.ai.service.AiFallbackAnswerFactory;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -32,6 +34,8 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
     static final String TARGET_MARGIN_PCT = "pricing.target_margin_pct";
     static final String PRICE_FOR_TARGET = "pricing.price_for_target_margin";
     static final String PROFIT_GAIN_AT_TARGET = "pricing.profit_gain_at_target_price";
+    static final String MARGIN_AT_TARGET = "pricing.profit_after_ads_pct_at_target_price";
+    static final String PROFIT_AFTER_ADS = "pricing.profit_after_ads";
     static final String SELECTED_LENGTH = "text.selected_length";
 
     private static final List<String> SUMMARY_METRICS = List.of(
@@ -39,6 +43,7 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
         "pricing.profit_after_ads", "pricing.breakeven_price", "pricing.breakeven_roas",
         "pricing.price_for_target_margin", "pricing.target_roas");
     private static final String MASK = "[cần sửa]";
+    private static final String INFO = "info";
     private static final String CURRENCY = "đ";
 
     private final AiGuardrails guardrails;
@@ -50,12 +55,42 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
     @Override
     public AiAnswer build(AiContext context) {
         List<AiAnswerMetric> metrics = summaryMetrics(context);
+        AiAnswer candidate = candidate(context, metrics);
+        AiAnswer floored = heaviestFloor(context)
+            .filter(finding -> rank(finding.verdictFloor()) > rank(candidate.verdict()))
+            .map(finding -> answer(finding.verdictFloor(), finding.message(),
+                List.of(new AiAnswerReason(finding.message() + ".", finding.code())), metrics, List.of(), List.of()))
+            .orElse(candidate);
+        return withFindingReasons(floored, context);
+    }
+
+    private AiAnswer withFindingReasons(AiAnswer answer, AiContext context) {
+        List<AiAnswerReason> reasons = new ArrayList<>(answer.reasons());
+        for (AiFinding finding : context.findings()) {
+            boolean cited = reasons.stream().anyMatch(reason -> finding.code().equals(reason.evidenceRef()));
+            if (!cited && !INFO.equals(finding.severity()) && reasons.size() < guardrails.maxReasons()) {
+                reasons.add(new AiAnswerReason(finding.message() + ".", finding.code()));
+            }
+        }
+        return new AiAnswer(answer.verdict(), answer.headline(), reasons, answer.metrics(), answer.suggestions(),
+            answer.confidence(), answer.ruleRefs(), answer.followUps());
+    }
+
+    private AiAnswer candidate(AiContext context, List<AiAnswerMetric> metrics) {
         if (!context.ruleHits().isEmpty()) {
             return bannedPhraseAnswer(context, metrics);
         }
         Optional<AiFact> margin = context.fact(CONTRIBUTION_MARGIN);
         if (margin.isPresent() && margin.get().value().signum() <= 0) {
             return losingPriceAnswer(context, margin.get(), metrics);
+        }
+        Optional<AiFact> afterAds = context.fact(PROFIT_AFTER_ADS);
+        if (afterAds.isPresent() && afterAds.get().value().signum() < 0) {
+            String loss = VietnameseNumbers.format(afterAds.get().value().abs()) + CURRENCY;
+            return answer("risky", "Sau quảng cáo mỗi đơn lỗ " + loss,
+                List.of(new AiAnswerReason("Chi phí quảng cáo mỗi đơn làm lãi chuyển sang lỗ " + loss + ".",
+                    afterAds.get().key())),
+                metrics, priceSuggestion(context).map(List::of).orElse(List.of()), List.of());
         }
         Optional<AiFact> profitPct = context.fact(PROFIT_AFTER_ADS_PCT);
         Optional<AiFact> targetPct = context.fact(TARGET_MARGIN_PCT);
@@ -80,6 +115,16 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
         return answer("ok", "Chưa phát hiện vấn đề theo các quy tắc hiện có",
             List.of(new AiAnswerReason("Không có cụm từ bị cấm và dữ liệu hiện có chưa cho thấy rủi ro.", null)),
             metrics, List.of(), List.of());
+    }
+
+    private static Optional<AiFinding> heaviestFloor(AiContext context) {
+        return context.findings().stream()
+            .filter(finding -> rank(finding.verdictFloor()) >= 0)
+            .max(Comparator.comparingInt(finding -> rank(finding.verdictFloor())));
+    }
+
+    private static int rank(String verdict) {
+        return AiAnswerValidatorImpl.verdictRank(verdict);
     }
 
     private AiAnswer bannedPhraseAnswer(AiContext context, List<AiAnswerMetric> metrics) {
@@ -116,9 +161,14 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
             return Optional.empty();
         }
         Long impact = context.fact(PROFIT_GAIN_AT_TARGET).map(fact -> fact.value().longValue()).orElse(null);
+        String marginAfter = context.fact(MARGIN_AT_TARGET)
+            .map(fact -> ", biên lãi sau quảng cáo khi đó là " + percent(fact))
+            .or(() -> context.fact(TARGET_MARGIN_PCT)
+                .map(fact -> ", biên lãi sau quảng cáo khi đó đạt mục tiêu " + percent(fact)))
+            .orElse("");
         return Optional.of(new AiAnswerSuggestion(
             "Đưa giá về mức đạt biên mục tiêu",
-            "Giá để đạt biên mục tiêu là " + VietnameseNumbers.format(target.get().value()) + CURRENCY + ".",
+            "Giá để đạt biên mục tiêu là " + VietnameseNumbers.format(target.get().value()) + CURRENCY + marginAfter + ".",
             List.of(new AiAnswerPatch(PRODUCT_PRICE, plain(price.get().value()), plain(target.get().value()))),
             impact));
     }

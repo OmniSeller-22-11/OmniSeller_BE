@@ -61,7 +61,7 @@ public final class AiTestFixtures {
         List<AiRuleHit> hits = GUARDRAILS.findBannedPhrases(selected).stream()
             .map(banned -> new AiRuleHit(banned.code(), banned.phrase()))
             .toList();
-        return new AiContext(template, null, null, selected, "Ổn chưa?", new LinkedHashMap<>(), facts, hits,
+        return new AiContext(template, null, null, selected, "Ổn chưa?", new LinkedHashMap<>(), facts, hits, List.of(),
             List.of("selected_text", "product.price"), "medium", List.of());
     }
 

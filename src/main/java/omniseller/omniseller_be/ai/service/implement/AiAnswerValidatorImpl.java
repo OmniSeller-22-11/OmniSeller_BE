@@ -8,6 +8,7 @@ import omniseller.omniseller_be.ai.dto.answer.AiAnswerReason;
 import omniseller.omniseller_be.ai.dto.answer.AiAnswerSuggestion;
 import omniseller.omniseller_be.ai.dto.context.AiContext;
 import omniseller.omniseller_be.ai.dto.context.AiFact;
+import omniseller.omniseller_be.ai.dto.context.AiFinding;
 import omniseller.omniseller_be.ai.dto.context.AiRuleHit;
 import omniseller.omniseller_be.ai.enums.AiConfidence;
 import omniseller.omniseller_be.ai.service.AiAnswerValidator;
@@ -32,6 +33,10 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
     private static final BigDecimal HALF = new BigDecimal("0.5");
     private static final BigDecimal EPSILON = new BigDecimal("0.000001");
     private static final int MAX_VIOLATIONS = 10;
+    private static final List<String> VERDICT_ORDER = List.of("ok", "needs_improvement", "risky");
+    private static final String PRODUCT_PRICE = "product.price";
+    private static final Set<String> PRICE_CANDIDATES = Set.of(
+        "pricing.breakeven_price", "pricing.price_for_target_margin");
 
     private final AiGuardrails guardrails;
 
@@ -46,6 +51,7 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
             return List.of("answer is empty");
         }
         checkVerdict(answer, violations);
+        checkFindings(answer, context, violations);
         checkHeadline(answer, violations);
         checkReasons(answer, context, violations);
         checkMetrics(answer, context, violations);
@@ -66,6 +72,23 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
         if (answer.verdict() == null || !VERDICTS.contains(answer.verdict())) {
             violations.add("verdict outside contract: " + answer.verdict());
         }
+    }
+
+    private void checkFindings(AiAnswer answer, AiContext context, Set<String> violations) {
+        int reported = verdictRank(answer.verdict());
+        if (reported < 0) {
+            return;
+        }
+        for (AiFinding finding : context.findings()) {
+            int floor = verdictRank(finding.verdictFloor());
+            if (floor > reported) {
+                violations.add("verdict " + answer.verdict() + " is lighter than finding " + finding.code());
+            }
+        }
+    }
+
+    static int verdictRank(String verdict) {
+        return verdict == null ? -1 : VERDICT_ORDER.indexOf(verdict);
     }
 
     private void checkHeadline(AiAnswer answer, Set<String> violations) {
@@ -134,6 +157,7 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
                 violations.add("patch must be an array");
             } else {
                 suggestion.patch().forEach(patch -> checkPatch(patch, context, violations));
+                checkPriceSuggestion(suggestion, context, violations);
             }
             if (suggestion.impactVnd() != null
                 && !moneyFacts.contains(BigDecimal.valueOf(suggestion.impactVnd()).abs().stripTrailingZeros())) {
@@ -153,6 +177,29 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
         }
         guardrails.findBannedPhrases(patch.to())
             .forEach(banned -> violations.add("rewrite contains banned phrase: " + banned.phrase()));
+    }
+
+    private void checkPriceSuggestion(AiAnswerSuggestion suggestion, AiContext context, Set<String> violations) {
+        for (AiAnswerPatch patch : suggestion.patch()) {
+            if (patch == null || !PRODUCT_PRICE.equals(patch.field()) || isBlank(patch.to())) {
+                continue;
+            }
+            BigDecimal proposed = parsePrice(patch.to());
+            boolean computed = proposed != null && context.facts().stream()
+                .filter(fact -> PRICE_CANDIDATES.contains(fact.key()))
+                .anyMatch(fact -> fact.value().compareTo(proposed) == 0);
+            if (!computed) {
+                violations.add("price suggestion must use a computed price");
+            }
+            if (!suggestion.rationale().contains("%") && !suggestion.title().contains("%")) {
+                violations.add("price suggestion must state the margin after the change");
+            }
+        }
+    }
+
+    private static BigDecimal parsePrice(String value) {
+        String digits = value.replaceAll("[^0-9]", "");
+        return digits.isEmpty() ? null : new BigDecimal(digits);
     }
 
     private void checkRuleRefs(AiAnswer answer, AiContext context, Set<String> violations) {
@@ -230,6 +277,7 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
         Set<String> references = new HashSet<>(BUILT_IN_REFS);
         context.facts().forEach(fact -> references.add(fact.key()));
         context.ruleHits().stream().map(AiRuleHit::code).forEach(references::add);
+        context.findings().stream().map(AiFinding::code).forEach(references::add);
         references.addAll(context.objects().keySet());
         return references;
     }

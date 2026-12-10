@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-10.1",
+  "version": "2026-12-10.3",
   "templates": {
     "general_qa": {
       "instruction": "Trả lời câu hỏi của người bán về đối tượng đang chọn, dựa trên dữ liệu shop đi kèm."
@@ -11,7 +11,7 @@
       "instruction": "Chấm listing theo tiêu đề, mô tả, từ khoá, danh mục và hình ảnh. Mỗi vấn đề đi kèm patch có thể áp dụng."
     },
     "price_advice": {
-      "instruction": "Đánh giá giá bán dựa trên facts của máy tính lãi: biên lãi, giá hoà vốn, giá cho biên mục tiêu. Gợi ý giá luôn nêu biên lãi sau khi đổi."
+      "instruction": "Đánh giá giá bán dựa trên facts của máy tính lãi: lãi và biên trước, sau quảng cáo, giá hoà vốn, giá cho biên mục tiêu. Nêu rõ cảnh báo trong findings. Gợi ý đổi giá chỉ dùng giá hoà vốn hoặc giá cho biên mục tiêu có trong facts, patch field product.price, và luôn nêu biên lãi sau khi đổi bằng phần trăm có trong facts. Thiếu giá vốn hoặc bảng phí thì nói rõ cần bổ sung gì. Nếu notes cho biết số liệu đang nhập thử, nói rõ đây là kịch bản thử chưa lưu."
     },
     "ads_advice": {
       "instruction": "Đánh giá quảng cáo dựa trên ROAS hoà vốn, ROAS mục tiêu và số liệu chiến dịch. Gợi ý tăng, giảm hoặc dừng kèm nguồn số liệu."

@@ -2,6 +2,7 @@ package omniseller.omniseller_be.ai;
 
 import omniseller.omniseller_be.ai.dto.context.AiContext;
 import omniseller.omniseller_be.ai.dto.context.AiFact;
+import omniseller.omniseller_be.ai.dto.context.AiFinding;
 import omniseller.omniseller_be.ai.dto.request.AiInteractionRequest;
 import omniseller.omniseller_be.ai.service.implement.AiContextAssemblerImpl;
 import omniseller.omniseller_be.common.exception.BadRequestException;
@@ -34,6 +35,7 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -137,9 +139,44 @@ class AiContextAssemblerTest {
         assertThat(context.notes()).anyMatch(note -> note.contains("commission"));
     }
 
+    @Test
+    void priceFindingsCarryAVerdictFloorOnlyForPriceTemplates() {
+        when(productService.getProduct(WORKSPACE_ID, PRODUCT_ID)).thenReturn(product(null));
+        when(orderService.getShopOrderStats(WORKSPACE_ID, SHOP_ID, 30))
+            .thenReturn(new ShopOrderStatsResponse(30, 120, 24_000_000, 90, 10, 30));
+
+        AiContext price = assembler.assemble(WORKSPACE_ID, request("price_advice", "Giá 200.000đ ổn chưa?"));
+        AiContext listing = assembler.assemble(WORKSPACE_ID, request("listing_check", "Bình giữ nhiệt 900ml"));
+
+        assertThat(price.findings()).extracting(AiFinding::code, AiFinding::verdictFloor)
+            .containsExactly(tuple("cost.missing", "needs_improvement"));
+        assertThat(listing.findings()).extracting(AiFinding::code, AiFinding::verdictFloor)
+            .containsExactly(tuple("cost.missing", null));
+    }
+
+    @Test
+    void lossAfterAdsIsACriticalFindingWithARiskyFloor() {
+        when(productService.getProduct(WORKSPACE_ID, PRODUCT_ID)).thenReturn(product(90_000L));
+        when(costProfileService.getByProduct(WORKSPACE_ID, PRODUCT_ID)).thenReturn(List.of());
+        when(orderService.getShopOrderStats(WORKSPACE_ID, SHOP_ID, 30))
+            .thenReturn(new ShopOrderStatsResponse(30, 120, 24_000_000, 90, 10, 30));
+        ProfitBreakdown losing = new ProfitBreakdown(200_000, 90_000, List.of(), 43_000, 10_000, 0, 0, 57_000,
+            new BigDecimal("28.50"), 70_000, -13_000, new BigDecimal("-6.50"), BigDecimal.ONE, new BigDecimal("3.51"),
+            new BigDecimal("3.51"));
+        when(pricingService.calculate(eq(WORKSPACE_ID), any()))
+            .thenReturn(new PricingResponse(losing, List.of(), 143_000L, BigDecimal.TEN, null, null, null));
+
+        AiContext context = assembler.assemble(WORKSPACE_ID, request("price_advice", "Giá 200.000đ ổn chưa?"));
+
+        assertThat(context.findings()).extracting(AiFinding::code, AiFinding::severity, AiFinding::verdictFloor)
+            .containsExactly(tuple("price.loss_after_ads", "critical", "risky"));
+        assertThat(context.facts()).extracting(AiFact::key)
+            .contains("pricing.ad_cost_per_order", "pricing.profit_after_ads", "pricing.price_headroom");
+    }
+
     private static AiInteractionRequest request(String template, String selected) {
         return new AiInteractionRequest(PRODUCT_ID, SHOP_ID, "Bình giữ nhiệt • Shopee", selected, "Ổn chưa?", template,
-            "product_edit");
+            "product_edit", null);
     }
 
     private static ProductResponse product(Long cost) {

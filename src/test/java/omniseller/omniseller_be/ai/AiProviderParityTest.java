@@ -200,7 +200,7 @@ class AiProviderParityTest {
         replyBody = completion(AiTestFixtures.answerJson(Map.of("headline", "Mỗi đơn lãi 80.000đ")), "stop");
         AiContext context = new AiContext("price_advice", null, null, "Giá ổn chưa?", "Ổn chưa?", Map.of(),
             List.of(AiTestFixtures.fact("pricing.contribution_margin", "57000", "VND")), List.of(),
-            List.of("selected_text"), "medium", List.of());
+            List.of(), List.of("selected_text"), "medium", List.of());
 
         AiGatewayResult result = gateway("openai", "test-key", new AiTestFixtures.NoCache()).answer(context, null);
 
@@ -240,7 +240,7 @@ class AiProviderParityTest {
             "metrics", List.of(Map.of("name", "pricing.breakeven_roas", "value", 3.5, "unit", "lần", "source", "llm")))),
             "stop");
         AiContext context = new AiContext("price_advice", null, null, "Giá ổn chưa?", "Ổn chưa?", Map.of(),
-            List.of(AiTestFixtures.fact("pricing.breakeven_roas", "3.51", "x")), List.of(), List.of("selected_text"),
+            List.of(AiTestFixtures.fact("pricing.breakeven_roas", "3.51", "x")), List.of(), List.of(), List.of("selected_text"),
             "low", List.of());
         AiTestFixtures.MemoryCache cache = new AiTestFixtures.MemoryCache();
         AiGatewayServiceImpl gateway = gateway("openai", "test-key", cache);

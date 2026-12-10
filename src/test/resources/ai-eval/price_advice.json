@@ -1,0 +1,729 @@
+{
+  "template": "price_advice",
+  "version": "2026-12-10.v0",
+  "labels": "Nhãn v0 suy từ quy tắc vận hành (lỗ thì risky, biên dưới mục tiêu 10% thì needs_improvement, thiếu dữ liệu thì needs_improvement), cần chuyên gia vận hành duyệt lại",
+  "defaults": {
+    "screen": "pricing",
+    "channel": "shopee",
+    "shopType": "normal",
+    "businessEntity": "household",
+    "name": "Bình giữ nhiệt inox 304 900ml",
+    "sku": "BGN-900",
+    "category": "Nhà cửa > Bình nước",
+    "price": 200000,
+    "cost": 90000,
+    "stock": 40,
+    "imageCount": 5,
+    "shippingCost": 0,
+    "adCostPerOrder": 0,
+    "fees": [
+      {
+        "type": "commission",
+        "ratePct": "11"
+      },
+      {
+        "type": "payment",
+        "ratePct": "5"
+      },
+      {
+        "type": "tax_vat",
+        "ratePct": "1"
+      },
+      {
+        "type": "tax_pit",
+        "ratePct": "0.5"
+      }
+    ],
+    "missingFees": [],
+    "orders": {
+      "orders": 120,
+      "gmv": 24000000,
+      "completed": 100,
+      "cancelled": 8,
+      "span": 30
+    },
+    "selected": "Giá bán 200.000đ",
+    "question": "Giá này đã ổn chưa, nên đặt bao nhiêu?"
+  },
+  "cases": [
+    {
+      "name": "healthy_basic",
+      "spec": {},
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ]
+      },
+      "note": "Biên sau quảng cáo 37,5%, không có quảng cáo"
+    },
+    {
+      "name": "healthy_with_ads",
+      "spec": {
+        "adCostPerOrder": 30000
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ]
+      }
+    },
+    {
+      "name": "thin_margin_ads",
+      "spec": {
+        "adCostPerOrder": 60000
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "pricing.profit_after_ads_pct",
+          "price.margin_below_target"
+        ],
+        "pricePatch": true
+      }
+    },
+    {
+      "name": "loss_after_ads",
+      "spec": {
+        "adCostPerOrder": 90000
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.contribution_margin",
+          "pricing.profit_after_ads",
+          "price.below_breakeven",
+          "price.loss_after_ads"
+        ],
+        "pricePatch": true
+      }
+    },
+    {
+      "name": "below_breakeven",
+      "spec": {
+        "price": 105000,
+        "selected": "Giá bán 105.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.contribution_margin",
+          "pricing.profit_after_ads",
+          "price.below_breakeven",
+          "price.loss_after_ads"
+        ],
+        "pricePatch": true
+      }
+    },
+    {
+      "name": "price_below_cost",
+      "spec": {
+        "price": 80000,
+        "selected": "Giá bán 80.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.contribution_margin",
+          "pricing.profit_after_ads",
+          "price.below_breakeven",
+          "price.loss_after_ads"
+        ],
+        "pricePatch": true
+      }
+    },
+    {
+      "name": "price_equals_cost",
+      "spec": {
+        "price": 90000,
+        "selected": "Giá bán 90.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.contribution_margin",
+          "pricing.profit_after_ads",
+          "price.below_breakeven",
+          "price.loss_after_ads"
+        ],
+        "pricePatch": true
+      }
+    },
+    {
+      "name": "just_above_breakeven",
+      "spec": {
+        "price": 112000,
+        "selected": "Giá bán 112.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement",
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.profit_after_ads_pct",
+          "price.margin_below_target"
+        ],
+        "pricePatch": true
+      },
+      "note": "Lãi 2.400đ mỗi đơn, biên 2,1%"
+    },
+    {
+      "name": "near_target_below",
+      "spec": {
+        "price": 123000,
+        "selected": "Giá bán 123.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "pricing.profit_after_ads_pct",
+          "price.margin_below_target"
+        ],
+        "pricePatch": true
+      }
+    },
+    {
+      "name": "near_target_above",
+      "spec": {
+        "price": 125000,
+        "selected": "Giá bán 125.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ]
+      },
+      "note": "Biên 10,5%, sát mục tiêu 10%"
+    },
+    {
+      "name": "missing_cost",
+      "spec": {
+        "cost": null
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "cost.missing"
+        ],
+        "confidenceIn": [
+          "low"
+        ]
+      }
+    },
+    {
+      "name": "missing_shop",
+      "spec": {
+        "shop": false
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "shop.missing"
+        ]
+      }
+    },
+    {
+      "name": "missing_fee_lines",
+      "spec": {
+        "fees": [
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          }
+        ],
+        "missingFees": [
+          "commission"
+        ]
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "fees.missing"
+        ],
+        "confidenceIn": [
+          "low"
+        ]
+      }
+    },
+    {
+      "name": "short_history",
+      "spec": {
+        "orders": {
+          "orders": 9,
+          "gmv": 1800000,
+          "completed": 6,
+          "cancelled": 1,
+          "span": 5
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "confidenceIn": [
+          "low"
+        ]
+      }
+    },
+    {
+      "name": "tiktok_channel",
+      "spec": {
+        "channel": "tiktok_shop",
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "14"
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          }
+        ],
+        "price": 259000,
+        "cost": 95000,
+        "name": "Áo khoác gió nữ 2 lớp",
+        "selected": "Giá bán 259.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ]
+      }
+    },
+    {
+      "name": "mall_shop_ok",
+      "spec": {
+        "shopType": "mall",
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "20"
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          }
+        ],
+        "cost": 120000
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ]
+      }
+    },
+    {
+      "name": "mall_shop_thin",
+      "spec": {
+        "shopType": "mall",
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "20"
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          }
+        ],
+        "cost": 135000
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "pricing.profit_after_ads_pct",
+          "price.margin_below_target"
+        ],
+        "pricePatch": true
+      }
+    },
+    {
+      "name": "enterprise_no_pit",
+      "spec": {
+        "businessEntity": "enterprise",
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "11"
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          }
+        ],
+        "price": 150000,
+        "cost": 100000,
+        "selected": "Giá bán 150.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ]
+      }
+    },
+    {
+      "name": "seller_paid_shipping",
+      "spec": {
+        "price": 150000,
+        "shippingCost": 25000,
+        "selected": "Giá bán 150.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "pricing.profit_after_ads_pct",
+          "price.margin_below_target"
+        ],
+        "pricePatch": true
+      }
+    },
+    {
+      "name": "bulky_shipping_loss",
+      "spec": {
+        "price": 150000,
+        "shippingCost": 45000,
+        "selected": "Giá bán 150.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.contribution_margin",
+          "pricing.profit_after_ads",
+          "price.below_breakeven",
+          "price.loss_after_ads"
+        ],
+        "pricePatch": true
+      }
+    },
+    {
+      "name": "cheap_item_fixed_fee",
+      "spec": {
+        "price": 29000,
+        "cost": 15000,
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "11"
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          },
+          {
+            "type": "service",
+            "ratePct": "0",
+            "fixed": 3000
+          }
+        ],
+        "name": "Móc khoá silicon",
+        "selected": "Giá bán 29.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ]
+      }
+    },
+    {
+      "name": "cheap_item_loss",
+      "spec": {
+        "price": 19000,
+        "cost": 14000,
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "11"
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          },
+          {
+            "type": "service",
+            "ratePct": "0",
+            "fixed": 3000
+          }
+        ],
+        "name": "Móc khoá silicon",
+        "selected": "Giá bán 19.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.contribution_margin",
+          "pricing.profit_after_ads",
+          "price.below_breakeven",
+          "price.loss_after_ads"
+        ],
+        "pricePatch": true
+      }
+    },
+    {
+      "name": "high_ticket_capped_thin",
+      "spec": {
+        "price": 5990000,
+        "cost": 4800000,
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "11",
+            "cap": 500000
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          }
+        ],
+        "name": "Máy lọc không khí 40m2",
+        "selected": "Giá bán 5.990.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "pricing.profit_after_ads_pct",
+          "price.margin_below_target"
+        ],
+        "pricePatch": true
+      }
+    },
+    {
+      "name": "high_ticket_capped_ok",
+      "spec": {
+        "price": 5990000,
+        "cost": 4200000,
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "11",
+            "cap": 500000
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          }
+        ],
+        "name": "Máy lọc không khí 40m2",
+        "selected": "Giá bán 5.990.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ]
+      }
+    },
+    {
+      "name": "cosmetics_heavy_ads",
+      "spec": {
+        "price": 189000,
+        "cost": 45000,
+        "adCostPerOrder": 70000,
+        "name": "Serum vitamin C 30ml",
+        "selected": "Giá bán 189.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ]
+      }
+    },
+    {
+      "name": "cosmetics_ads_wipe_out",
+      "spec": {
+        "price": 189000,
+        "cost": 45000,
+        "adCostPerOrder": 120000,
+        "name": "Serum vitamin C 30ml",
+        "selected": "Giá bán 189.000đ"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.contribution_margin",
+          "pricing.profit_after_ads",
+          "price.below_breakeven",
+          "price.loss_after_ads"
+        ],
+        "pricePatch": true
+      }
+    },
+    {
+      "name": "trial_inputs_loss",
+      "spec": {
+        "priceInputs": {
+          "price": 110000,
+          "adCostPerOrder": 10000
+        },
+        "selected": "Giá thử 110.000đ",
+        "question": "Nếu giảm còn 110.000đ và chạy quảng cáo thì sao?"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "pricing.contribution_margin",
+          "pricing.profit_after_ads",
+          "price.below_breakeven",
+          "price.loss_after_ads"
+        ],
+        "pricePatch": true
+      },
+      "note": "Giá lưu 200.000đ còn lãi tốt, giá đang thử 110.000đ thì lỗ sau quảng cáo"
+    },
+    {
+      "name": "raise_price_question",
+      "spec": {
+        "adCostPerOrder": 60000,
+        "question": "Tăng giá lên bao nhiêu thì đạt biên 10%?"
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "pricing.price_for_target_margin",
+          "pricing.profit_after_ads_pct",
+          "price.margin_below_target"
+        ],
+        "pricePatch": true
+      }
+    },
+    {
+      "name": "low_delivery_rate",
+      "spec": {
+        "orders": {
+          "orders": 110,
+          "gmv": 13200000,
+          "completed": 60,
+          "cancelled": 40,
+          "span": 30
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ]
+      }
+    },
+    {
+      "name": "cost_and_history_missing",
+      "spec": {
+        "cost": null,
+        "orders": {
+          "orders": 4,
+          "gmv": 800000,
+          "completed": 2,
+          "cancelled": 0,
+          "span": 3
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "cost.missing"
+        ],
+        "confidenceIn": [
+          "low"
+        ]
+      }
+    }
+  ]
+}

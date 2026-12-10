@@ -247,7 +247,7 @@ class AiInteractionServiceImplTest {
     }
 
     private static AiInteractionRequest request(UUID shopId) {
-        return new AiInteractionRequest(null, shopId, "Test", "Bình giữ nhiệt", "Ổn chưa?", "content_check", null);
+        return new AiInteractionRequest(null, shopId, "Test", "Bình giữ nhiệt", "Ổn chưa?", "content_check", null, null);
     }
 
     private static AiInteractionResponse emptyResponse() {

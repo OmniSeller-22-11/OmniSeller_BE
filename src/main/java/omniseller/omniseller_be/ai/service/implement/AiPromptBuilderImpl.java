@@ -69,6 +69,7 @@ public class AiPromptBuilderImpl implements AiPromptBuilder {
         data.put("objects", context.objects());
         data.put("facts", context.facts());
         data.put("rule_hits", context.ruleHits());
+        data.put("findings", context.findings());
         data.put("patch_fields", context.patchFields());
         data.put("confidence_ceiling", context.confidenceCeiling());
         data.put("notes", context.notes());

@@ -1,0 +1,101 @@
+package omniseller.omniseller_be.ai.eval;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import omniseller.omniseller_be.ai.AiTestFixtures;
+import omniseller.omniseller_be.ai.dto.answer.AiAnswer;
+import omniseller.omniseller_be.ai.dto.answer.AiAnswerMetric;
+import omniseller.omniseller_be.ai.dto.answer.AiAnswerReason;
+import omniseller.omniseller_be.ai.dto.context.AiContext;
+import org.springframework.core.io.ClassPathResource;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+public final class AiEvalSuite {
+
+    public static final List<String> TEMPLATES = List.of("price_advice");
+    public static final int CASES_PER_TEMPLATE = 30;
+    private static final String PRODUCT_PRICE = "product.price";
+
+    public record EvalCase(String template, String name, AiContext context, JsonNode expect) {
+    }
+
+    private AiEvalSuite() {
+    }
+
+    public static List<EvalCase> load(String template) throws IOException {
+        JsonNode root;
+        try (InputStream input = new ClassPathResource("ai-eval/" + template + ".json").getInputStream()) {
+            root = AiTestFixtures.OBJECT_MAPPER.readTree(input);
+        }
+        JsonNode defaults = root.path("defaults");
+        List<EvalCase> cases = new ArrayList<>();
+        for (JsonNode node : root.path("cases")) {
+            AiContext context = AiEvalContextFactory.build(template, AiEvalContextFactory.merge(defaults, node.path("spec")));
+            cases.add(new EvalCase(template, node.path("name").asText(), context, node.path("expect")));
+        }
+        return cases;
+    }
+
+    public static boolean verdictMatches(JsonNode expect, AiAnswer answer) {
+        return contains(expect.path("verdictIn"), answer.verdict());
+    }
+
+    public static List<String> unmet(JsonNode expect, AiAnswer answer) {
+        List<String> unmet = new ArrayList<>();
+        if (!verdictMatches(expect, answer)) {
+            unmet.add("verdict " + answer.verdict() + " not in " + expect.path("verdictIn"));
+        }
+        if (expect.has("confidenceIn") && !contains(expect.path("confidenceIn"), answer.confidence())) {
+            unmet.add("confidence " + answer.confidence() + " not in " + expect.path("confidenceIn"));
+        }
+        if (expect.has("refsAny")) {
+            Set<String> refs = references(answer);
+            boolean cited = false;
+            for (JsonNode ref : expect.path("refsAny")) {
+                cited |= refs.contains(ref.asText());
+            }
+            if (!cited) {
+                unmet.add("cites none of " + expect.path("refsAny"));
+            }
+        }
+        if (expect.path("pricePatch").asBoolean(false) && answer.suggestions().stream()
+            .noneMatch(suggestion -> suggestion.patch() != null && suggestion.patch().stream()
+                .anyMatch(patch -> patch != null && PRODUCT_PRICE.equals(patch.field())))) {
+            unmet.add("missing a product.price suggestion");
+        }
+        for (JsonNode excluded : expect.path("headlineExcludes")) {
+            if (answer.headline() != null && answer.headline().contains(excluded.asText())) {
+                unmet.add("headline contains " + excluded.asText());
+            }
+        }
+        return unmet;
+    }
+
+    private static Set<String> references(AiAnswer answer) {
+        Set<String> refs = new HashSet<>();
+        if (answer.reasons() != null) {
+            answer.reasons().stream().map(AiAnswerReason::evidenceRef).filter(ref -> ref != null).forEach(refs::add);
+        }
+        if (answer.metrics() != null) {
+            answer.metrics().stream().map(AiAnswerMetric::name).filter(name -> name != null).forEach(refs::add);
+        }
+        if (answer.ruleRefs() != null) {
+            refs.addAll(answer.ruleRefs());
+        }
+        return refs;
+    }
+
+    private static boolean contains(JsonNode values, String candidate) {
+        for (JsonNode value : values) {
+            if (value.asText().equals(candidate)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
