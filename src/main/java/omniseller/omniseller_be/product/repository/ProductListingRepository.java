@@ -17,4 +17,7 @@ public interface ProductListingRepository extends JpaRepository<ProductListing, 
     List<ProductListing> findByShopIdAndIsSynced(UUID shopId, boolean isSynced);
 
     List<ProductListing> findByProductId(UUID productId);
+
+    @Query("SELECT DISTINCT listing.shop.id FROM ProductListing listing WHERE listing.product.id = :productId")
+    List<UUID> findShopIdsByProductId(@Param("productId") UUID productId);
 }

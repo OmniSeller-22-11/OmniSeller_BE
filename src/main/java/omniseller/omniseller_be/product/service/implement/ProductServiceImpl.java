@@ -1,11 +1,10 @@
 package omniseller.omniseller_be.product.service.implement;
 
-import java.util.Map;
-import java.util.LinkedHashMap;
 import omniseller.omniseller_be.workspace.enums.PermissionModule;
 import omniseller.omniseller_be.audit.enums.ActionType;
 import omniseller.omniseller_be.common.service.AuditRecorder;
 import omniseller.omniseller_be.common.service.PermissionEvaluator;
+import omniseller.omniseller_be.common.exception.ForbiddenException;
 import omniseller.omniseller_be.common.exception.NotFoundException;
 import omniseller.omniseller_be.common.service.FeatureGateService;
 import omniseller.omniseller_be.product.dto.request.ProductRequest;
@@ -13,6 +12,7 @@ import omniseller.omniseller_be.product.dto.response.ProductResponse;
 import omniseller.omniseller_be.product.entity.Product;
 import omniseller.omniseller_be.product.enums.ProductStatus;
 import omniseller.omniseller_be.product.enums.StockStatus;
+import omniseller.omniseller_be.product.repository.ProductListingRepository;
 import omniseller.omniseller_be.product.repository.ProductRepository;
 import omniseller.omniseller_be.product.service.ProductService;
 import omniseller.omniseller_be.workspace.entity.Workspace;
@@ -23,7 +23,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -34,14 +40,17 @@ public class ProductServiceImpl implements ProductService {
     private static final String PRODUCT_UPDATED = "Sửa sản phẩm ";
     private static final String PRODUCT_DELETED = "Xoá sản phẩm ";
     private static final String PRICE_CHANGED = "Sửa giá ";
+    private static final UUID NO_SHOP = new UUID(0L, 0L);
 
     private final ProductRepository productRepository;
+    private final ProductListingRepository productListingRepository;
     private final WorkspaceRepository workspaceRepository;
     private final FeatureGateService featureGateService;
     private final PermissionEvaluator permissionEvaluator;
     private final AuditRecorder auditRecorder;
 
     public ProductServiceImpl(ProductRepository productRepository,
+                              ProductListingRepository productListingRepository,
                               WorkspaceRepository workspaceRepository,
                               FeatureGateService featureGateService,
                               PermissionEvaluator permissionEvaluator,
@@ -49,6 +58,7 @@ public class ProductServiceImpl implements ProductService {
         this.auditRecorder = auditRecorder;
         this.permissionEvaluator = permissionEvaluator;
         this.productRepository = productRepository;
+        this.productListingRepository = productListingRepository;
         this.workspaceRepository = workspaceRepository;
         this.featureGateService = featureGateService;
     }
@@ -56,12 +66,33 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional(readOnly = true)
     public Page<ProductResponse> getProducts(UUID workspaceId, String search, Pageable pageable) {
+        return getProducts(workspaceId, search, null, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> getProducts(UUID workspaceId, String search, UUID shopId, Pageable pageable) {
         featureGateService.requireFeature(workspaceId, "product");
-        if (search != null && !search.isBlank()) {
-            return productRepository.findByWorkspaceIdAndNameContainingIgnoreCase(workspaceId, search, pageable)
-                .map(this::toResponse);
+        String term = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
+        Optional<Set<UUID>> scope = permissionEvaluator.shopScope();
+        boolean restrict;
+        boolean includeUnlisted;
+        Collection<UUID> shopIds;
+        if (shopId != null) {
+            permissionEvaluator.requireShop(shopId);
+            restrict = true;
+            includeUnlisted = false;
+            shopIds = List.of(shopId);
+        } else if (scope.isPresent()) {
+            restrict = true;
+            includeUnlisted = true;
+            shopIds = scope.get().isEmpty() ? List.of(NO_SHOP) : scope.get();
+        } else {
+            restrict = false;
+            includeUnlisted = false;
+            shopIds = List.of(NO_SHOP);
         }
-        return productRepository.findByWorkspaceId(workspaceId, pageable)
+        return productRepository.search(workspaceId, term, restrict, shopIds, includeUnlisted, pageable)
             .map(this::toResponse);
     }
 
@@ -126,6 +157,12 @@ public class ProductServiceImpl implements ProductService {
             .orElseThrow(() -> new NotFoundException("Product not found"));
         if (!product.getWorkspace().getId().equals(workspaceId)) {
             throw new NotFoundException("Product not found in this workspace");
+        }
+        if (permissionEvaluator.shopScope().isPresent()) {
+            List<UUID> shops = productListingRepository.findShopIdsByProductId(productId);
+            if (!shops.isEmpty() && shops.stream().noneMatch(permissionEvaluator::canSeeShop)) {
+                throw new ForbiddenException("Bạn chưa được giao gian hàng bán sản phẩm này");
+            }
         }
         return product;
     }

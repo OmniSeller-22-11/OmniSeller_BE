@@ -65,8 +65,9 @@ public class ProductController {
     public ApiResponse<Page<ProductResponse>> getProducts(
             @PathVariable UUID workspaceId,
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) UUID shopId,
             Pageable pageable) {
-        return ApiResponse.ok(productService.getProducts(workspaceId, search, pageable));
+        return ApiResponse.ok(productService.getProducts(workspaceId, search, shopId, pageable));
     }
 
     @GetMapping("/{productId}")

@@ -9,6 +9,7 @@ import omniseller.omniseller_be.common.service.FeatureGateService;
 import omniseller.omniseller_be.common.service.PermissionEvaluatorImpl;
 import omniseller.omniseller_be.product.dto.request.ProductRequest;
 import omniseller.omniseller_be.product.entity.Product;
+import omniseller.omniseller_be.product.repository.ProductListingRepository;
 import omniseller.omniseller_be.product.repository.ProductRepository;
 import omniseller.omniseller_be.product.service.implement.ProductServiceImpl;
 import omniseller.omniseller_be.workspace.entity.Workspace;
@@ -39,7 +40,7 @@ class ProductPricePermissionTest {
 
     private final ProductRepository products = mock(ProductRepository.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
-    private final ProductServiceImpl service = new ProductServiceImpl(products, mock(WorkspaceRepository.class),
+    private final ProductServiceImpl service = new ProductServiceImpl(products, mock(ProductListingRepository.class), mock(WorkspaceRepository.class),
         mock(FeatureGateService.class), new PermissionEvaluatorImpl(), audit);
     private final Product product = new Product();
 
