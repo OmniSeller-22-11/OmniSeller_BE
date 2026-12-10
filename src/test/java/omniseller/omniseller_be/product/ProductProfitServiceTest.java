@@ -53,7 +53,7 @@ class ProductProfitServiceTest {
     private final CostProfileRepository costProfiles = mock(CostProfileRepository.class);
     private final PricingService pricing = mock(PricingService.class);
     private final ProductProfitServiceImpl service = new ProductProfitServiceImpl(listings, products, costProfiles,
-        pricing, new PermissionEvaluatorImpl(), new ProductProperties(2, TARGET, 300));
+        pricing, new PermissionEvaluatorImpl(), new ProductProperties(2, TARGET, 300, 80));
 
     @AfterEach
     void clear() {

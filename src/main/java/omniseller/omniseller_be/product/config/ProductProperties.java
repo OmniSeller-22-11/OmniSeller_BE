@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 public record ProductProperties(
     int profitListMax,
     BigDecimal targetMarginPct,
-    int listingScanMax
+    int listingScanMax,
+    int listingPassScore
 ) {
 }
