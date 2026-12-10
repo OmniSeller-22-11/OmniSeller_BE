@@ -56,5 +56,17 @@
       "number": "money",
       "computedViolation": "discount cap suggestion must use the computed safe cap"
     }
+  },
+  "lengthPatches": {
+    "product.name": {
+      "minFact": "listing.title_min",
+      "maxFact": "listing.title_max",
+      "violation": "title rewrite must respect the channel length limits"
+    },
+    "product.description": {
+      "minFact": "listing.description_min",
+      "maxFact": "listing.description_max",
+      "violation": "description rewrite must respect the channel length limits"
+    }
   }
 }

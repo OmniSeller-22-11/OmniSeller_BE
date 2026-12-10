@@ -20,6 +20,7 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -43,11 +44,19 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
         "pricing.profit_after_ads", "pricing.breakeven_price", "pricing.breakeven_roas",
         "pricing.price_for_target_margin", "pricing.target_roas", "ads.roas_short_window", "ads.roas_long_window",
         "ads.projected_daily_profit", "promo.loss_sku_count", "promo.low_sku_count", "promo.worst_profit_after",
-        "promo.safe_discount_value");
+        "promo.safe_discount_value", "listing.score_total", "listing.score_title", "listing.score_description",
+        "listing.score_keywords", "listing.score_category", "listing.score_images");
     private static final String MASK = "[cần sửa]";
     private static final String INFO = "info";
     private static final String ADS_TEMPLATE = "ads_advice";
     private static final String PROMO_TEMPLATE = "promo_check";
+    private static final String LISTING_TEMPLATE = "listing_check";
+    private static final String PRODUCT_NAME = "product.name";
+    private static final String TITLE_TOO_LONG = "title.too_long";
+    private static final List<String> LISTING_CRITERIA = List.of("title", "description", "keywords", "category", "images");
+    private static final Map<String, String> LISTING_LABELS = Map.of("title", "tiêu đề", "description", "mô tả",
+        "keywords", "từ khoá", "category", "danh mục", "images", "hình ảnh");
+    private static final List<String> SEVERITY_ORDER = List.of("critical", "warning", "info");
     private static final String ROAS_SHORT = "ads.roas_short_window";
     private static final String SHORT_DAYS = "ads.window_days_short_window";
     private static final String CURRENCY = "đ";
@@ -85,6 +94,12 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
     private AiAnswer candidate(AiContext context, List<AiAnswerMetric> metrics) {
         if (!context.ruleHits().isEmpty()) {
             return bannedPhraseAnswer(context, metrics);
+        }
+        if (LISTING_TEMPLATE.equals(context.template())) {
+            Optional<AiAnswer> listing = listingAnswer(context, metrics);
+            if (listing.isPresent()) {
+                return listing.get();
+            }
         }
         Optional<AiFact> margin = context.fact(CONTRIBUTION_MARGIN);
         if (margin.isPresent() && margin.get().value().signum() <= 0) {
@@ -179,6 +194,61 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
             "Thử tăng ngân sách một bước").ifPresent(suggestions::add);
         return Optional.of(answer("ok", roasText + " đạt mục tiêu " + VietnameseNumbers.format(target.get().value()),
             reasons, metrics, suggestions, List.of()));
+    }
+
+    private Optional<AiAnswer> listingAnswer(AiContext context, List<AiAnswerMetric> metrics) {
+        Optional<AiFact> score = context.fact(AiContextAssemblerImpl.LISTING_SCORE);
+        if (score.isEmpty()) {
+            return Optional.empty();
+        }
+        List<AiFinding> issues = context.findings().stream()
+            .filter(finding -> LISTING_CRITERIA.stream().anyMatch(code -> finding.code().startsWith(code + ".")))
+            .sorted(Comparator.comparingInt(finding -> SEVERITY_ORDER.indexOf(finding.severity())))
+            .toList();
+        List<String> weak = LISTING_CRITERIA.stream()
+            .filter(code -> context.fact("listing.score_" + code)
+                .filter(fact -> fact.value().compareTo(BigDecimal.valueOf(100)) < 0).isPresent())
+            .sorted(Comparator.comparing(code -> context.fact("listing.score_" + code).map(AiFact::value)
+                .orElse(BigDecimal.ZERO)))
+            .map(LISTING_LABELS::get)
+            .toList();
+        String verdict = issues.stream().anyMatch(issue -> "critical".equals(issue.severity())) ? "risky"
+            : issues.stream().anyMatch(issue -> "warning".equals(issue.severity())) ? "needs_improvement" : "ok";
+        String headline = "Listing đạt " + VietnameseNumbers.format(score.get().value()) + " điểm"
+            + (weak.isEmpty() ? "" : ", cần cải thiện " + String.join(", ", weak.subList(0, Math.min(2, weak.size()))));
+        List<AiAnswerReason> reasons = new ArrayList<>();
+        issues.stream().limit(guardrails.maxReasons())
+            .forEach(issue -> reasons.add(new AiAnswerReason(issue.message() + ".", issue.code())));
+        if (reasons.isEmpty()) {
+            reasons.add(new AiAnswerReason("Cả năm tiêu chí đều đạt yêu cầu của sàn.", score.get().key()));
+        }
+        List<AiAnswerSuggestion> suggestions = new ArrayList<>();
+        if (issues.stream().anyMatch(issue -> TITLE_TOO_LONG.equals(issue.code()))) {
+            trimmedTitleSuggestion(context).ifPresent(suggestions::add);
+        }
+        return Optional.of(answer(verdict, headline, reasons, metrics, suggestions, List.of()));
+    }
+
+    private static Optional<AiAnswerSuggestion> trimmedTitleSuggestion(AiContext context) {
+        Map<String, Object> product = context.objects().get("product");
+        Optional<AiFact> max = context.fact(AiContextAssemblerImpl.LISTING_TITLE_MAX);
+        if (product == null || max.isEmpty() || !(product.get("name") instanceof String title)
+            || !context.patchFields().contains(PRODUCT_NAME)) {
+            return Optional.empty();
+        }
+        int limit = max.get().value().intValue();
+        String trimmed = title.substring(0, Math.min(title.length(), limit + 1));
+        int cut = trimmed.lastIndexOf(' ');
+        trimmed = (cut > 0 && trimmed.length() > limit ? trimmed.substring(0, cut) : trimmed.substring(0,
+            Math.min(trimmed.length(), limit))).strip();
+        if (trimmed.isEmpty() || trimmed.equals(title)) {
+            return Optional.empty();
+        }
+        return Optional.of(new AiAnswerSuggestion(
+            "Rút gọn tiêu đề trong giới hạn của sàn",
+            "Cắt phần cuối để tiêu đề không vượt giới hạn, giữ từ khoá chính ở đầu.",
+            List.of(new AiAnswerPatch(PRODUCT_NAME, title, trimmed)),
+            null));
     }
 
     private Optional<AiAnswer> promoAnswer(AiContext context, List<AiAnswerMetric> metrics) {

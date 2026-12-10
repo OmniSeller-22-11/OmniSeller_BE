@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-10.5",
+  "version": "2026-12-10.6",
   "templates": {
     "general_qa": {
       "instruction": "Trả lời câu hỏi của người bán về đối tượng đang chọn, dựa trên dữ liệu shop đi kèm."
@@ -8,7 +8,8 @@
       "instruction": "Kiểm tra đoạn bôi đen theo quy định của sàn và luật quảng cáo Việt Nam. Nêu vi phạm, giải thích ngắn và đưa bản viết lại qua patch field selected_text."
     },
     "listing_check": {
-      "instruction": "Chấm listing theo tiêu đề, mô tả, từ khoá, danh mục và hình ảnh. Mỗi vấn đề đi kèm patch có thể áp dụng."
+      "instruction": "Chấm listing theo năm tiêu chí: tiêu đề, mô tả, từ khoá, danh mục và hình ảnh, dựa trên điểm và findings của bộ luật listing trong facts. Nêu điểm tổng và tiêu chí yếu nhất, mỗi vấn đề dẫn về finding tương ứng. Nếu viết lại tiêu đề hoặc mô tả thì đưa patch field product.name hoặc product.description, giữ độ dài trong khoảng listing.title_min đến listing.title_max (mô tả trong khoảng listing.description_min đến listing.description_max), giữ đúng thông tin sản phẩm và không thêm cam kết. Nếu đang bôi đen một đoạn thì chỉ chấm và viết lại đoạn đó qua patch field selected_text.",
+      "requiredMetrics": ["listing.score_total"]
     },
     "price_advice": {
       "instruction": "Đánh giá giá bán dựa trên facts của máy tính lãi: lãi và biên trước, sau quảng cáo, giá hoà vốn, giá cho biên mục tiêu. Nêu rõ cảnh báo trong findings. Gợi ý đổi giá chỉ dùng giá hoà vốn hoặc giá cho biên mục tiêu có trong facts, patch field product.price, và luôn nêu biên lãi sau khi đổi bằng phần trăm có trong facts. Thiếu giá vốn hoặc bảng phí thì nói rõ cần bổ sung gì. Nếu notes cho biết số liệu đang nhập thử, nói rõ đây là kịch bản thử chưa lưu."

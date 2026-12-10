@@ -12,6 +12,7 @@ import omniseller.omniseller_be.ai.dto.context.AiFact;
 import omniseller.omniseller_be.ai.dto.context.AiFinding;
 import omniseller.omniseller_be.ai.dto.context.AiRuleHit;
 import omniseller.omniseller_be.ai.dto.request.AiInteractionRequest;
+import omniseller.omniseller_be.ai.dto.request.AiListingInputs;
 import omniseller.omniseller_be.ai.dto.request.AiPriceInputs;
 import omniseller.omniseller_be.ai.enums.AiConfidence;
 import omniseller.omniseller_be.ai.enums.AiTemplate;
@@ -22,11 +23,17 @@ import omniseller.omniseller_be.common.exception.FeatureNotAvailableException;
 import omniseller.omniseller_be.order.dto.response.ShopOrderStatsResponse;
 import omniseller.omniseller_be.order.service.OrderService;
 import omniseller.omniseller_be.product.dto.ProfitBreakdown;
+import omniseller.omniseller_be.product.dto.request.ListingDraftRequest;
 import omniseller.omniseller_be.product.dto.request.PricingRequest;
 import omniseller.omniseller_be.product.dto.response.CostProfileResponse;
+import omniseller.omniseller_be.product.dto.response.ListingCheckResponse;
+import omniseller.omniseller_be.product.dto.response.ListingCriterion;
+import omniseller.omniseller_be.product.dto.response.ListingIssue;
 import omniseller.omniseller_be.product.dto.response.PricingResponse;
 import omniseller.omniseller_be.product.dto.response.ProductResponse;
+import omniseller.omniseller_be.product.listing.ListingRules;
 import omniseller.omniseller_be.product.service.CostProfileService;
+import omniseller.omniseller_be.product.service.ListingCheckService;
 import omniseller.omniseller_be.product.service.PricingService;
 import omniseller.omniseller_be.product.service.ProductService;
 import omniseller.omniseller_be.promotion.dto.response.PromotionCheck;
@@ -41,6 +48,7 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -63,6 +71,11 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private static final String SOURCE_RULES = "guardrails";
     private static final String SOURCE_ADS = "ads_report";
     private static final String SOURCE_PROMOTION = "promotion_simulation";
+    private static final String SOURCE_LISTING = "listing_rules";
+    private static final String POINTS = "điểm";
+    static final String LISTING_SCORE = "listing.score_total";
+    static final String LISTING_TITLE_LENGTH = "listing.title_length";
+    static final String LISTING_TITLE_MAX = "listing.title_max";
     private static final String PERCENT_MODE = "percent";
     private static final String GOOD_IMPACT = "good";
     private static final String UNITS_SKU = "SKU";
@@ -96,6 +109,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private static final String NOTE_PRODUCT_LOCKED = "Gói hiện tại chưa mở dữ liệu sản phẩm";
     private static final String NOTE_PRICING_LOCKED = "Gói hiện tại chưa mở máy tính lãi";
     private static final String NOTE_MISSING_COST = "Chưa có giá vốn nên chưa tính được lãi";
+    private static final String NOTE_LISTING_DRAFT = "Tiêu đề, mô tả, danh mục hoặc từ khoá là bản nháp trên màn hình, chưa lưu";
     private static final String NOTE_TRIAL_INPUTS = "Giá, giá vốn hoặc chi phí đang là số người bán nhập thử trên màn hình, chưa lưu";
     private static final String NOTE_PROMOTION_LOCKED = "Gói hiện tại chưa mở khuyến mãi";
     private static final String NOTE_ADS_LOCKED = "Gói hiện tại chưa mở dữ liệu quảng cáo";
@@ -119,6 +133,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     private final OrderService orderService;
     private final AdCampaignService adCampaignService;
     private final PromotionService promotionService;
+    private final ListingCheckService listingCheckService;
     private final AiGuardrails guardrails;
     private final AiProperties.Context settings;
 
@@ -129,6 +144,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
                                   OrderService orderService,
                                   AdCampaignService adCampaignService,
                                   PromotionService promotionService,
+                                  ListingCheckService listingCheckService,
                                   AiGuardrails guardrails,
                                   AiProperties properties) {
         this.productService = productService;
@@ -138,6 +154,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         this.orderService = orderService;
         this.adCampaignService = adCampaignService;
         this.promotionService = promotionService;
+        this.listingCheckService = listingCheckService;
         this.guardrails = guardrails;
         this.settings = properties.context();
     }
@@ -154,7 +171,8 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             : campaign == null ? null : campaign.productId();
         UUID shopId = request.shopId() != null ? request.shopId() : campaign == null ? null : campaign.shopId();
         ProductResponse product = productId == null ? null
-            : withInputs(loadProduct(workspaceId, productId, builder), request.priceInputs(), builder);
+            : withListing(withInputs(loadProduct(workspaceId, productId, builder), request.priceInputs(), builder),
+                request.listingInputs(), builder);
         ShopPricingProfile shop = shopId == null ? null : shopService.getPricingProfile(workspaceId, shopId);
         if (product != null) {
             addProduct(product, builder);
@@ -175,6 +193,9 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         }
         if (campaign != null) {
             addCampaign(workspaceId, campaign, builder);
+        }
+        if (product != null && template == AiTemplate.LISTING_CHECK) {
+            addListing(product, shop, builder);
         }
         if (request.promotionId() != null) {
             addPromotion(workspaceId, request.promotionId(), request.shopId(), productId, builder);
@@ -232,6 +253,21 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             inputs.price() == null ? product.price() : inputs.price(), product.originalPrice(),
             inputs.costOfGoods() == null ? product.costOfGoods() : inputs.costOfGoods(), product.stock(),
             product.stockStatus(), product.status(), product.createdAt(), product.updatedAt());
+    }
+
+    private static ProductResponse withListing(ProductResponse product, AiListingInputs inputs, Builder builder) {
+        if (product == null || inputs == null) {
+            return product;
+        }
+        builder.notes.add(NOTE_LISTING_DRAFT);
+        return new ProductResponse(product.id(), product.sku(),
+            inputs.name() == null ? product.name() : inputs.name(),
+            inputs.description() == null ? product.description() : inputs.description(),
+            inputs.categoryPath() == null ? product.categoryPath() : inputs.categoryPath(), product.brand(),
+            inputs.images() == null ? product.images() : inputs.images(),
+            inputs.tags() == null ? product.tags() : inputs.tags(), product.price(), product.originalPrice(),
+            product.costOfGoods(), product.stock(), product.stockStatus(), product.status(), product.createdAt(),
+            product.updatedAt());
     }
 
     private void addProduct(ProductResponse product, Builder builder) {
@@ -482,6 +518,60 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         } catch (BadRequestException | FeatureNotAvailableException | FeatureLockedException e) {
             return Optional.empty();
         }
+    }
+
+    private void addListing(ProductResponse product, ShopPricingProfile shop, Builder builder) {
+        ListingCheckResponse listing = listingCheckService.evaluate(new ListingDraftRequest(product.name(),
+            product.description(), product.categoryPath(), product.tags(), product.images(),
+            shop == null ? null : shop.channel().toJson()));
+        Map<String, Object> productObject = builder.objects.get("product");
+        if (productObject != null) {
+            productObject.put("description", product.description());
+            productObject.put("tags", product.tags());
+        }
+        Map<String, Object> object = new LinkedHashMap<>();
+        object.put("channel", listing.channel());
+        object.put("rules_version", listing.rulesVersion());
+        builder.objects.put("listing", object);
+        ListingRules.ChannelLimits limits = listing.limits();
+        builder.fact(LISTING_SCORE, "Điểm listing", BigDecimal.valueOf(listing.score()), POINTS, SOURCE_LISTING);
+        for (ListingCriterion criterion : listing.criteria()) {
+            builder.fact("listing.score_" + criterion.code(), "Điểm " + criterion.label().toLowerCase(Locale.ROOT),
+                BigDecimal.valueOf(criterion.score()), POINTS, SOURCE_LISTING);
+            for (ListingIssue issue : criterion.issues()) {
+                String floor = switch (issue.severity()) {
+                    case CRITICAL -> FLOOR_RISKY;
+                    case WARNING -> FLOOR_NEEDS_IMPROVEMENT;
+                    default -> null;
+                };
+                builder.finding(issue.code(), issue.severity(), issue.message(), false, floor);
+            }
+        }
+        builder.fact(LISTING_TITLE_LENGTH, "Độ dài tiêu đề", BigDecimal.valueOf(listing.titleLength()), CHARACTERS,
+            SOURCE_LISTING);
+        builder.fact("listing.title_min", "Độ dài tiêu đề tối thiểu", BigDecimal.valueOf(limits.titleMin()),
+            CHARACTERS, SOURCE_LISTING);
+        builder.fact(LISTING_TITLE_MAX, "Độ dài tiêu đề tối đa", BigDecimal.valueOf(limits.titleMax()), CHARACTERS,
+            SOURCE_LISTING);
+        builder.fact("listing.description_length", "Độ dài mô tả", BigDecimal.valueOf(listing.descriptionLength()),
+            CHARACTERS, SOURCE_LISTING);
+        builder.fact("listing.description_min", "Độ dài mô tả tối thiểu", BigDecimal.valueOf(limits.descriptionMin()),
+            CHARACTERS, SOURCE_LISTING);
+        builder.fact("listing.description_max", "Độ dài mô tả tối đa", BigDecimal.valueOf(limits.descriptionMax()),
+            CHARACTERS, SOURCE_LISTING);
+        builder.fact("listing.image_count", "Số ảnh", BigDecimal.valueOf(listing.imageCount()), "ảnh", SOURCE_LISTING);
+        builder.fact("listing.images_min", "Số ảnh tối thiểu", BigDecimal.valueOf(limits.imagesMin()), "ảnh",
+            SOURCE_LISTING);
+        builder.fact("listing.images_recommended", "Số ảnh nên có", BigDecimal.valueOf(limits.imagesRecommended()),
+            "ảnh", SOURCE_LISTING);
+        builder.fact("listing.tag_count", "Số từ khoá", BigDecimal.valueOf(listing.tagCount()), "từ khoá",
+            SOURCE_LISTING);
+        builder.fact("listing.tags_min", "Số từ khoá tối thiểu", BigDecimal.valueOf(limits.tagsMin()), "từ khoá",
+            SOURCE_LISTING);
+        builder.fact("listing.category_depth", "Số cấp danh mục", BigDecimal.valueOf(listing.categoryDepth()), "cấp",
+            SOURCE_LISTING);
+        builder.fact("listing.category_depth_min", "Số cấp danh mục nên có",
+            BigDecimal.valueOf(limits.categoryDepthMin()), "cấp", SOURCE_LISTING);
     }
 
     private void addPromotion(UUID workspaceId, UUID promotionId, UUID shopId, UUID productId, Builder builder) {

@@ -4,12 +4,16 @@ import omniseller.omniseller_be.order.dto.response.OrderHeaderResponse;
 import omniseller.omniseller_be.order.dto.response.DailyBreakdownResponse;
 import omniseller.omniseller_be.order.dto.response.ReportSummaryResponse;
 import omniseller.omniseller_be.order.dto.response.ShopOrderStatsResponse;
+import omniseller.omniseller_be.order.dto.response.ProductOrderLineResponse;
 import omniseller.omniseller_be.common.exception.NotFoundException;
 import omniseller.omniseller_be.order.entity.OrderHeader;
 import omniseller.omniseller_be.order.repository.OrderHeaderRepository;
+import omniseller.omniseller_be.order.repository.OrderLineRepository;
 import omniseller.omniseller_be.order.service.OrderService;
 import omniseller.omniseller_be.common.service.FeatureGateService;
+import omniseller.omniseller_be.shop.entity.Shop;
 import omniseller.omniseller_be.shop.repository.ShopRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -30,13 +34,17 @@ public class OrderServiceImpl implements OrderService {
     private static final long SECONDS_PER_DAY = 86_400L;
 
     private final OrderHeaderRepository orderHeaderRepository;
+    private final OrderLineRepository orderLineRepository;
     private final ShopRepository shopRepository;
     private final FeatureGateService featureGateService;
 
+    @Autowired
     public OrderServiceImpl(OrderHeaderRepository orderHeaderRepository,
+                            OrderLineRepository orderLineRepository,
                             ShopRepository shopRepository,
                             FeatureGateService featureGateService) {
         this.orderHeaderRepository = orderHeaderRepository;
+        this.orderLineRepository = orderLineRepository;
         this.shopRepository = shopRepository;
         this.featureGateService = featureGateService;
     }
@@ -76,6 +84,33 @@ public class OrderServiceImpl implements OrderService {
         return new ReportSummaryResponse(totalGmv, totalOrders, netProfit, avgRoas);
     }
 
+
+    @Override
+    public List<ProductOrderLineResponse> getRecentLinesForProduct(UUID workspaceId, UUID productId, int limit) {
+        UUID[] shopIds = shopRepository.findByWorkspaceId(workspaceId).stream().map(Shop::getId).toArray(UUID[]::new);
+        if (shopIds.length == 0) {
+            return List.of();
+        }
+        return orderLineRepository.findRecentLinesForProduct(productId, shopIds, limit).stream()
+            .map(row -> new ProductOrderLineResponse(
+                (String) row[0],
+                toInstant(row[1]),
+                (String) row[2],
+                (UUID) row[3],
+                ((Number) row[4]).intValue(),
+                ((Number) row[5]).longValue()))
+            .toList();
+    }
+
+    private static Instant toInstant(Object value) {
+        if (value instanceof Instant instant) {
+            return instant;
+        }
+        if (value instanceof java.time.OffsetDateTime offset) {
+            return offset.toInstant();
+        }
+        return ((java.sql.Timestamp) value).toInstant();
+    }
 
     @Override
     public ShopOrderStatsResponse getShopOrderStats(UUID workspaceId, UUID shopId, int days) {

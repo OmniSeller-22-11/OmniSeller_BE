@@ -16,11 +16,20 @@ public record AiGuardrails(
     int smallIntegerLimit,
     List<BannedPhrase> bannedPhrases,
     List<String> promisePhrases,
-    Map<String, ComputedPatch> computedPatches
+    Map<String, ComputedPatch> computedPatches,
+    Map<String, LengthPatch> lengthPatches
 ) {
 
     public AiGuardrails {
         computedPatches = computedPatches == null ? Map.of() : Map.copyOf(computedPatches);
+        lengthPatches = lengthPatches == null ? Map.of() : Map.copyOf(lengthPatches);
+    }
+
+    public record LengthPatch(
+        String minFact,
+        String maxFact,
+        String violation
+    ) {
     }
 
     public record ComputedPatch(

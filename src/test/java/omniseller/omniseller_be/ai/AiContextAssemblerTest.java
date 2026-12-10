@@ -10,6 +10,7 @@ import omniseller.omniseller_be.common.exception.BadRequestException;
 import omniseller.omniseller_be.common.exception.FeatureNotAvailableException;
 import omniseller.omniseller_be.order.dto.response.ShopOrderStatsResponse;
 import omniseller.omniseller_be.order.service.OrderService;
+import omniseller.omniseller_be.product.config.ListingRulesConfig;
 import omniseller.omniseller_be.product.dto.ProfitBreakdown;
 import omniseller.omniseller_be.product.dto.request.PricingRequest;
 import omniseller.omniseller_be.product.dto.response.PricingResponse;
@@ -18,6 +19,7 @@ import omniseller.omniseller_be.product.enums.FeeType;
 import omniseller.omniseller_be.product.service.CostProfileService;
 import omniseller.omniseller_be.product.service.PricingService;
 import omniseller.omniseller_be.product.service.ProductService;
+import omniseller.omniseller_be.product.service.implement.ListingCheckServiceImpl;
 import omniseller.omniseller_be.promotion.service.PromotionService;
 import omniseller.omniseller_be.shop.dto.response.ShopPricingProfile;
 import omniseller.omniseller_be.shop.enums.BusinessEntity;
@@ -63,7 +65,9 @@ class AiContextAssemblerTest {
     @BeforeEach
     void setUp() {
         assembler = new AiContextAssemblerImpl(productService, pricingService, costProfileService, shopService,
-            orderService, adCampaignService, promotionService, AiTestFixtures.GUARDRAILS, AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
+            orderService, adCampaignService, promotionService,
+            new ListingCheckServiceImpl(productService, ListingRulesConfig.load(AiTestFixtures.OBJECT_MAPPER)),
+            AiTestFixtures.GUARDRAILS, AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
         when(shopService.getPricingProfile(WORKSPACE_ID, SHOP_ID)).thenReturn(
             new ShopPricingProfile(SHOP_ID, Channel.SHOPEE, ShopType.NORMAL, BusinessEntity.HOUSEHOLD));
     }
@@ -155,7 +159,11 @@ class AiContextAssemblerTest {
         assertThat(price.findings()).extracting(AiFinding::code, AiFinding::verdictFloor)
             .containsExactly(tuple("cost.missing", "needs_improvement"));
         assertThat(listing.findings()).extracting(AiFinding::code, AiFinding::verdictFloor)
-            .containsExactly(tuple("cost.missing", null));
+            .contains(tuple("cost.missing", null), tuple("images.too_few", "needs_improvement"),
+                tuple("title.too_short", "needs_improvement"));
+        assertThat(listing.facts()).extracting(AiFact::key)
+            .contains("listing.score_total", "listing.title_max", "listing.image_count");
+        assertThat(price.facts()).extracting(AiFact::key).doesNotContain("listing.score_total");
     }
 
     @Test
@@ -180,7 +188,7 @@ class AiContextAssemblerTest {
 
     private static AiInteractionRequest request(String template, String selected) {
         return new AiInteractionRequest(PRODUCT_ID, SHOP_ID, "Bình giữ nhiệt • Shopee", selected, "Ổn chưa?", template,
-            "product_edit", null, null, null);
+            "product_edit", null, null, null, null);
     }
 
     private static ProductResponse product(Long cost) {

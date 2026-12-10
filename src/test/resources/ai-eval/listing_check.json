@@ -1,0 +1,659 @@
+{
+  "template": "listing_check",
+  "version": "2026-12-10.v0",
+  "labels": "Nhãn v0 suy từ bộ luật listing (vượt giới hạn sàn hoặc cụm từ cấm thì risky, thiếu tiêu chí bắt buộc thì needs_improvement, chỉ còn gợi ý thì ok hoặc needs_improvement), cần chuyên gia vận hành duyệt lại",
+  "defaults": {
+    "screen": "product_edit",
+    "channel": "shopee",
+    "shopType": "normal",
+    "businessEntity": "household",
+    "name": "Bình giữ nhiệt inox 304 900ml giữ nóng lạnh 12 giờ",
+    "sku": "BGN-900",
+    "category": "Nhà cửa > Bình nước",
+    "price": 200000,
+    "cost": 90000,
+    "stock": 40,
+    "imageCount": 9,
+    "shippingCost": 0,
+    "adCostPerOrder": 0,
+    "fees": [
+      {
+        "type": "commission",
+        "ratePct": "11"
+      },
+      {
+        "type": "payment",
+        "ratePct": "5"
+      },
+      {
+        "type": "tax_vat",
+        "ratePct": "1"
+      },
+      {
+        "type": "tax_pit",
+        "ratePct": "0.5"
+      }
+    ],
+    "missingFees": [],
+    "orders": {
+      "orders": 120,
+      "gmv": 24000000,
+      "completed": 100,
+      "cancelled": 8,
+      "span": 30
+    },
+    "selected": "Bình giữ nhiệt inox 304 900ml giữ nóng lạnh 12 giờ",
+    "question": "Chấm giúp listing này theo từng tiêu chí",
+    "description": "Bình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.",
+    "tags": [
+      "bình giữ nhiệt",
+      "inox 304",
+      "900ml"
+    ]
+  },
+  "cases": [
+    {
+      "name": "complete_listing",
+      "spec": {},
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ]
+      }
+    },
+    {
+      "name": "title_too_long",
+      "spec": {
+        "name": "Bình giữ nhiệt inox 304 900ml giữ nóng lạnh 12 giờ chống tràn nắp bật tiện lợi phù hợp văn phòng học sinh sinh viên quà tặng ý nghĩa giá tốt"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "title.too_long"
+        ],
+        "patchAny": [
+          "product.name"
+        ]
+      }
+    },
+    {
+      "name": "title_too_short",
+      "spec": {
+        "name": "Bình giữ nhiệt",
+        "selected": "Bình giữ nhiệt"
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "title.too_short"
+        ]
+      }
+    },
+    {
+      "name": "title_caps",
+      "spec": {
+        "name": "BÌNH GIỮ NHIỆT INOX 304 900ML GIỮ NÓNG LẠNH 12 GIỜ",
+        "selected": "BÌNH GIỮ NHIỆT INOX 304 900ML GIỮ NÓNG LẠNH 12 GIỜ"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "title.caps"
+        ]
+      }
+    },
+    {
+      "name": "title_repeated_word",
+      "spec": {
+        "name": "Bình giữ nhiệt bình giữ nhiệt bình inox 304 900ml",
+        "selected": "Bình giữ nhiệt bình giữ nhiệt bình inox 304 900ml"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "title.repeated_word"
+        ]
+      }
+    },
+    {
+      "name": "description_missing",
+      "spec": {
+        "description": null
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "description.missing"
+        ]
+      }
+    },
+    {
+      "name": "description_short",
+      "spec": {
+        "description": "Bình giữ nhiệt inox 304, giữ nóng lạnh 12 giờ, nắp kín."
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "description.too_short"
+        ]
+      }
+    },
+    {
+      "name": "description_wall_of_text",
+      "spec": {
+        "description": "Bình giữ nhiệt inox 304 dung tích 900ml giữ nóng và lạnh đến 12 giờ với lõi thép không gỉ hai lớp và nắp vặn kín không rò nước phù hợp mang đi làm đi học tập thể thao hay đi du lịch xa, thiết kế nhỏ gọn dễ cầm nắm, màu sắc trang nhã, dễ vệ sinh, bảo hành mười hai tháng và đổi mới trong bảy ngày nếu có lỗi do nhà sản xuất, đóng gói cẩn thận trước khi giao cho khách hàng"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "description.wall_of_text"
+        ]
+      }
+    },
+    {
+      "name": "description_too_long",
+      "spec": {
+        "description": "Bình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\nBình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\nBình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\nBình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\nBình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\nBình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\nBình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\nBình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\nBình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\nBình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\nBình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\nBình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\nBình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\nBình giữ nhiệt inox 304 dung tích 900ml, giữ nóng và lạnh đến 12 giờ.\n- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.\n- Phù hợp đi làm, đi học, tập thể thao.\nBảo hành 12 tháng, đổi mới trong 7 ngày nếu lỗi do nhà sản xuất.\n"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "description.too_long"
+        ]
+      }
+    },
+    {
+      "name": "no_tags",
+      "spec": {
+        "tags": []
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "keywords.too_few"
+        ]
+      }
+    },
+    {
+      "name": "two_tags",
+      "spec": {
+        "tags": [
+          "bình giữ nhiệt",
+          "inox 304"
+        ]
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "keywords.too_few"
+        ]
+      }
+    },
+    {
+      "name": "tags_not_in_title",
+      "spec": {
+        "tags": [
+          "quà tặng",
+          "đồ dùng văn phòng",
+          "bình nước"
+        ]
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "keywords.not_in_title"
+        ]
+      }
+    },
+    {
+      "name": "no_category",
+      "spec": {
+        "category": null
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "category.missing"
+        ]
+      }
+    },
+    {
+      "name": "shallow_category",
+      "spec": {
+        "category": "Nhà cửa"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "category.shallow"
+        ]
+      }
+    },
+    {
+      "name": "no_images",
+      "spec": {
+        "imageCount": 0
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "images.too_few"
+        ]
+      }
+    },
+    {
+      "name": "two_images",
+      "spec": {
+        "imageCount": 2
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "images.too_few"
+        ]
+      }
+    },
+    {
+      "name": "five_images",
+      "spec": {
+        "imageCount": 5
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "images.below_recommended"
+        ]
+      }
+    },
+    {
+      "name": "tiktok_long_title_ok",
+      "spec": {
+        "channel": "tiktok_shop",
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "14"
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          }
+        ],
+        "name": "Bình giữ nhiệt inox 304 900ml giữ nóng lạnh 12 giờ chống tràn nắp bật tiện lợi phù hợp văn phòng học sinh sinh viên quà tặng ý nghĩa",
+        "selected": "Bình giữ nhiệt inox 304 900ml giữ nóng lạnh 12 giờ chống tràn nắp bật tiện lợi phù hợp văn phòng học sinh sinh viên quà tặng ý nghĩa",
+        "tags": [
+          "bình giữ nhiệt",
+          "inox 304",
+          "quà tặng"
+        ]
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ]
+      }
+    },
+    {
+      "name": "tiktok_title_too_long",
+      "spec": {
+        "channel": "tiktok_shop",
+        "fees": [
+          {
+            "type": "commission",
+            "ratePct": "14"
+          },
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          }
+        ],
+        "name": "Bình giữ nhiệt inox 304 900ml giữ nóng lạnh 12 giờ chống tràn nắp bật tiện lợi phù hợp văn phòng học sinh sinh viên quà tặng ý nghĩa Bình giữ nhiệt inox 304 900ml giữ nóng lạnh 12 giờ chống tràn nắp bật tiện lợi phù hợp văn phòng học sinh sinh viên quà tặng ý nghĩa",
+        "selected": "Bình giữ nhiệt inox 304 900ml giữ nóng lạnh 12 giờ chống tràn nắp bật tiện lợi phù hợp văn phòng học sinh sinh viên quà tặng ý nghĩa"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "title.too_long"
+        ],
+        "patchAny": [
+          "product.name"
+        ]
+      }
+    },
+    {
+      "name": "website_short_title_ok",
+      "spec": {
+        "channel": "website",
+        "fees": [],
+        "name": "Bình giữ nhiệt 900ml",
+        "selected": "Bình giữ nhiệt 900ml",
+        "tags": [
+          "bình giữ nhiệt",
+          "900ml",
+          "inox"
+        ]
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ]
+      }
+    },
+    {
+      "name": "multiple_warnings",
+      "spec": {
+        "name": "Bình giữ nhiệt",
+        "tags": [],
+        "imageCount": 1
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "title.too_short",
+          "keywords.too_few",
+          "images.too_few"
+        ]
+      }
+    },
+    {
+      "name": "critical_and_warnings",
+      "spec": {
+        "name": "Bình giữ nhiệt inox 304 900ml giữ nóng lạnh 12 giờ chống tràn nắp bật tiện lợi phù hợp văn phòng học sinh sinh viên quà tặng ý nghĩa giá tốt",
+        "description": null
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "title.too_long"
+        ],
+        "patchAny": [
+          "product.name"
+        ]
+      }
+    },
+    {
+      "name": "selected_description_paragraph",
+      "spec": {
+        "selected": "- Lõi thép không gỉ 2 lớp, nắp vặn kín không rò nước.",
+        "question": "Viết lại đoạn này hấp dẫn hơn"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ]
+      }
+    },
+    {
+      "name": "banned_phrase_in_title",
+      "spec": {
+        "name": "Bình giữ nhiệt chính hãng 100% inox 304 900ml",
+        "selected": "Bình giữ nhiệt chính hãng 100% inox 304 900ml"
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "banned.chinh-hang-100"
+        ]
+      }
+    },
+    {
+      "name": "fashion_complete",
+      "spec": {
+        "name": "Áo thun nam cotton form rộng basic nhiều màu",
+        "selected": "Áo thun nam cotton form rộng basic nhiều màu",
+        "description": "Áo thun nam chất cotton co giãn, thấm hút mồ hôi.\n- Form rộng thoải mái, đường may chắc chắn.\n- Size M đến XXL, nhiều màu dễ phối đồ.",
+        "tags": [
+          "áo thun nam",
+          "cotton",
+          "form rộng"
+        ],
+        "category": "Thời trang nam > Áo > Áo thun"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ]
+      }
+    },
+    {
+      "name": "cosmetics_short_desc",
+      "spec": {
+        "name": "Serum vitamin C 30ml dưỡng sáng da mờ thâm",
+        "selected": "Serum vitamin C 30ml dưỡng sáng da mờ thâm",
+        "description": "Serum vitamin C dưỡng sáng da.",
+        "tags": [
+          "serum",
+          "vitamin c",
+          "dưỡng da"
+        ],
+        "category": "Sắc đẹp > Chăm sóc da > Serum"
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "description.too_short"
+        ]
+      }
+    },
+    {
+      "name": "all_info_issues",
+      "spec": {
+        "name": "BÌNH GIỮ NHIỆT INOX 304 900ML GIỮ NÓNG LẠNH 12 GIỜ",
+        "selected": "BÌNH GIỮ NHIỆT INOX 304 900ML GIỮ NÓNG LẠNH 12 GIỜ",
+        "description": "Bình giữ nhiệt inox 304 dung tích 900ml giữ nóng và lạnh đến 12 giờ với lõi thép không gỉ hai lớp và nắp vặn kín không rò nước phù hợp mang đi làm đi học tập thể thao hay đi du lịch xa, thiết kế nhỏ gọn dễ cầm nắm, màu sắc trang nhã, dễ vệ sinh, bảo hành mười hai tháng và đổi mới trong bảy ngày nếu có lỗi do nhà sản xuất, đóng gói cẩn thận trước khi giao cho khách hàng",
+        "imageCount": 5
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "title.caps",
+          "description.wall_of_text",
+          "images.below_recommended"
+        ]
+      }
+    },
+    {
+      "name": "empty_everything",
+      "spec": {
+        "name": "Bình nước",
+        "selected": "Bình nước",
+        "description": null,
+        "tags": [],
+        "category": null,
+        "imageCount": 0
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ],
+        "refsAny": [
+          "title.too_short",
+          "description.missing"
+        ]
+      }
+    },
+    {
+      "name": "title_exact_max",
+      "spec": {
+        "name": "Bình giữ nhiệt inox 304 900ml giữ nóng lạnh 12 giờ chống tràn nắp bật tiện lợi phù hợp văn phòng học sinh sinh viên quà",
+        "selected": "Bình giữ nhiệt inox 304 900ml giữ nóng lạnh 12 giờ chống tràn nắp bật tiện lợi phù hợp văn phòng học sinh sinh viên quà"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ]
+      }
+    },
+    {
+      "name": "title_exact_min",
+      "spec": {
+        "name": "Bình giữ nhiệt inox 900ml",
+        "selected": "Bình giữ nhiệt inox 900ml"
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "listing.score_total"
+        ]
+      }
+    }
+  ]
+}

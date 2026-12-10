@@ -17,6 +17,7 @@ import omniseller.omniseller_be.ai.service.implement.AiContextAssemblerImpl;
 import omniseller.omniseller_be.common.service.FeatureGateService;
 import omniseller.omniseller_be.order.dto.response.ShopOrderStatsResponse;
 import omniseller.omniseller_be.order.service.OrderService;
+import omniseller.omniseller_be.product.config.ListingRulesConfig;
 import omniseller.omniseller_be.product.dto.FeeLine;
 import omniseller.omniseller_be.product.dto.FeeResolution;
 import omniseller.omniseller_be.product.dto.response.CostProfileResponse;
@@ -24,11 +25,13 @@ import omniseller.omniseller_be.product.dto.response.ProductResponse;
 import omniseller.omniseller_be.product.entity.Product;
 import omniseller.omniseller_be.product.enums.FeeBase;
 import omniseller.omniseller_be.product.enums.FeeType;
+import omniseller.omniseller_be.product.listing.ListingRules;
 import omniseller.omniseller_be.product.repository.ProductRepository;
 import omniseller.omniseller_be.product.service.CostProfileService;
 import omniseller.omniseller_be.product.service.FeeScheduleService;
 import omniseller.omniseller_be.product.service.PricingService;
 import omniseller.omniseller_be.product.service.ProductService;
+import omniseller.omniseller_be.product.service.implement.ListingCheckServiceImpl;
 import omniseller.omniseller_be.product.service.implement.PricingServiceImpl;
 import omniseller.omniseller_be.product.service.implement.ProfitCalculatorImpl;
 import omniseller.omniseller_be.promotion.config.PromotionProperties;
@@ -77,6 +80,7 @@ public final class AiEvalContextFactory {
     private static final UUID PROMOTION_ID = UUID.fromString("00000000-0000-0000-0000-0000000000e5");
     private static final String ZONE = "Asia/Ho_Chi_Minh";
     public static final AdsProperties ADS = new AdsProperties(ZONE, 7, 30, 30, 3, 20, 1000, BigDecimal.TEN);
+    public static final ListingRules LISTING_RULES = ListingRulesConfig.load(AiTestFixtures.OBJECT_MAPPER);
     public static final PromotionProperties PROMOTIONS = new PromotionProperties(200, 31, 50, 3, 1000, BigDecimal.TEN);
 
     private AiEvalContextFactory() {
@@ -125,7 +129,7 @@ public final class AiEvalContextFactory {
             pricingService);
         AiContextAssemblerImpl assembler = new AiContextAssemblerImpl(productService, pricingService,
             costProfileService, shopService, orderService, adCampaignService, promotionService,
-            AiTestFixtures.GUARDRAILS, AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
+            new ListingCheckServiceImpl(productService, LISTING_RULES), AiTestFixtures.GUARDRAILS, AiTestFixtures.properties("ollama", null, "http://localhost", false, "target"));
         boolean hasCampaign = present(spec.path("campaign"));
         AiInteractionRequest request = new AiInteractionRequest(
             hasProduct && !hasCampaign && (!hasPromotion || spec.path("productFocus").asBoolean(false)) ? PRODUCT_ID : null,
@@ -137,7 +141,8 @@ public final class AiEvalContextFactory {
             spec.path("screen").asText(null),
             priceInputs(spec.path("priceInputs")),
             hasCampaign ? CAMPAIGN_ID : null,
-            hasPromotion ? PROMOTION_ID : null);
+            hasPromotion ? PROMOTION_ID : null,
+            null);
         return assembler.assemble(WORKSPACE_ID, request);
     }
 
@@ -270,10 +275,18 @@ public final class AiEvalContextFactory {
         spec.path("tags").forEach(tag -> tags.add(tag.asText()));
         JsonNode cost = spec.path("cost");
         return new ProductResponse(PRODUCT_ID, spec.path("sku").asText("SKU-EVAL"),
-            spec.path("name").asText("Bình giữ nhiệt inox 304 900ml"), spec.path("description").asText(null),
-            spec.path("category").asText("Nhà cửa > Bình nước"), null, images, tags,
+            spec.path("name").asText("Bình giữ nhiệt inox 304 900ml"), text(spec, "description", null),
+            text(spec, "category", "Nhà cửa > Bình nước"), null, images, tags,
             spec.path("price").asLong(200_000), null, cost.isMissingNode() || cost.isNull() ? null : cost.asLong(),
             spec.path("stock").asInt(40), "safe", "active", Instant.now(), Instant.now());
+    }
+
+    private static String text(JsonNode spec, String field, String fallback) {
+        JsonNode value = spec.path(field);
+        if (value.isNull()) {
+            return null;
+        }
+        return value.isMissingNode() ? fallback : value.asText();
     }
 
     private static FeeResolution fees(JsonNode spec) {

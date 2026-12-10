@@ -1,0 +1,13 @@
+{
+  "version": "2026-12-10",
+  "defaultChannel": "shopee",
+  "channels": {
+    "shopee": { "titleMin": 25, "titleMax": 120, "descriptionMin": 100, "descriptionMax": 3000, "imagesMin": 3, "imagesRecommended": 9, "tagsMin": 3, "categoryDepthMin": 2 },
+    "tiktok_shop": { "titleMin": 25, "titleMax": 255, "descriptionMin": 100, "descriptionMax": 10000, "imagesMin": 3, "imagesRecommended": 9, "tagsMin": 3, "categoryDepthMin": 2 },
+    "website": { "titleMin": 15, "titleMax": 150, "descriptionMin": 100, "descriptionMax": 20000, "imagesMin": 1, "imagesRecommended": 5, "tagsMin": 3, "categoryDepthMin": 1 }
+  },
+  "weights": { "title": 30, "description": 25, "keywords": 15, "category": 10, "images": 20 },
+  "capsRatioMax": 0.5,
+  "repeatedWordMax": 2,
+  "paragraphLength": 300
+}

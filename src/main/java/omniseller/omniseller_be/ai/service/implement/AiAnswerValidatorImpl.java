@@ -179,6 +179,15 @@ public class AiAnswerValidatorImpl implements AiAnswerValidator {
         }
         guardrails.findBannedPhrases(patch.to())
             .forEach(banned -> violations.add("rewrite contains banned phrase: " + banned.phrase()));
+        AiGuardrails.LengthPatch length = guardrails.lengthPatches().get(patch.field());
+        if (length != null) {
+            int size = patch.to().strip().length();
+            boolean tooShort = context.fact(length.minFact()).filter(fact -> size < fact.value().intValue()).isPresent();
+            boolean tooLong = context.fact(length.maxFact()).filter(fact -> size > fact.value().intValue()).isPresent();
+            if (tooShort || tooLong) {
+                violations.add(length.violation());
+            }
+        }
     }
 
     private void checkComputedPatches(AiAnswerSuggestion suggestion, AiContext context, Set<String> violations) {
