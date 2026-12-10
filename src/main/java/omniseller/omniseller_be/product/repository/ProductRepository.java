@@ -16,6 +16,13 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     Optional<Product> findByIdAndWorkspaceId(UUID id, UUID workspaceId);
 
+    @Query("""
+        SELECT COUNT(p) FROM Product p
+        WHERE p.workspace.id = :workspaceId
+          AND NOT EXISTS (SELECT 1 FROM ProductListing listing WHERE listing.product = p)
+        """)
+    long countUnlisted(@Param("workspaceId") UUID workspaceId);
+
     Page<Product> findByWorkspaceId(UUID workspaceId, Pageable pageable);
 
     Page<Product> findByWorkspaceIdAndStatus(UUID workspaceId, ProductStatus status, Pageable pageable);
