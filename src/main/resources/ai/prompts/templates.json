@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-10.8",
+  "version": "2026-12-10.9",
   "templates": {
     "general_qa": {
       "instruction": "Trả lời câu hỏi của người bán về đối tượng đang chọn, dựa trên dữ liệu shop đi kèm."
@@ -20,7 +20,7 @@
       "requiredMetrics": ["pricing.breakeven_roas", "ads.roas_short_window"]
     },
     "report_explain": {
-      "instruction": "Giải thích con số đang bôi đen (hoặc chỉ số trong report.focus) chỉ bằng facts của báo cáo. Doanh thu không tính đơn đã huỷ. Phân rã thay đổi doanh thu thành phần do số đơn (report.orders_effect) và phần do giá trị đơn trung bình (report.aov_effect), hai phần này cộng lại đúng bằng report.gmv_change; sau đó nêu kênh và SKU đóng góp nhiều nhất theo report.channel.* và report.sku_*. Nêu từng ngày bất thường trong findings kèm mức thường ngày. Không tự tính thêm số, không dùng lợi nhuận vì báo cáo chưa có số lãi thật. Gợi ý việc nên làm không có patch. Kỳ trước chưa có đơn thì nói rõ chưa so sánh được.",
+      "instruction": "Giải thích con số đang bôi đen (hoặc chỉ số trong report.focus) chỉ bằng facts của báo cáo. Doanh thu không tính đơn đã huỷ. Phân rã thay đổi doanh thu thành phần do số đơn (report.orders_effect) và phần do giá trị đơn trung bình (report.aov_effect), hai phần này cộng lại đúng bằng report.gmv_change; sau đó nêu kênh và SKU đóng góp nhiều nhất theo report.channel.* và report.sku_*. Nêu từng ngày bất thường trong findings kèm mức thường ngày. Lãi chỉ dùng report.profit và report.sku_*.profit (đã trừ giá vốn, phí sàn, thuế khấu trừ, ship người bán chịu, chưa trừ quảng cáo) và luôn nói lãi tính trên report.profit_coverage_pct doanh thu có giá vốn; nêu SKU lỗ trong report.loss_sku_*. Không tự tính thêm số. Gợi ý việc nên làm không có patch. Kỳ trước chưa có đơn thì nói rõ chưa so sánh được.",
       "requiredMetrics": ["report.gmv", "report.orders"]
     },
     "promo_check": {

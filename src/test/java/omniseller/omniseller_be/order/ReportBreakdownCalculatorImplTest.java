@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ReportBreakdownCalculatorImplTest {
 
-    private static final ReportProperties PROPERTIES = new ReportProperties("Asia/Ho_Chi_Minh", 14, 90, 2, 6,
+    private static final ReportProperties PROPERTIES = new ReportProperties("Asia/Ho_Chi_Minh", 14, 30, 90, 2, 6,
         new BigDecimal("3"), new BigDecimal("40"), new BigDecimal("20"), new BigDecimal("50"), new BigDecimal("80"));
     private static final UUID SHOPEE = UUID.randomUUID();
     private static final UUID TIKTOK = UUID.randomUUID();
@@ -63,13 +63,13 @@ class ReportBreakdownCalculatorImplTest {
         List<ReportRawData.DailyShopRow> rows = List.of(
             new ReportRawData.DailyShopRow(FROM, SHOPEE, 10, 2_050_000, 0, 0),
             new ReportRawData.DailyShopRow(FROM.minusDays(3), SHOPEE, 6, 1_000_000, 0, 0));
-        List<ReportRawData.SkuRow> skus = List.of(
-            new ReportRawData.SkuRow(first, "A-1", "Bình giữ nhiệt", true, 6, 1_200_000),
-            new ReportRawData.SkuRow(second, "B-2", "Cốc sứ", true, 4, 500_000),
-            new ReportRawData.SkuRow(third, "C-3", "Ống hút", true, 5, 250_000),
-            new ReportRawData.SkuRow(null, null, "Quà tặng", true, 1, 50_000),
-            new ReportRawData.SkuRow(first, "A-1", "Bình giữ nhiệt", false, 4, 800_000),
-            new ReportRawData.SkuRow(third, "C-3", "Ống hút", false, 2, 100_000));
+        List<ReportRawData.LineRow> skus = List.of(
+            line(FROM, SHOPEE, first, "A-1", "Bình giữ nhiệt", 6, 1_200_000, null),
+            line(FROM, SHOPEE, second, "B-2", "Cốc sứ", 4, 500_000, null),
+            line(FROM, SHOPEE, third, "C-3", "Ống hút", 5, 250_000, null),
+            line(FROM, SHOPEE, null, null, "Quà tặng", 1, 50_000, null),
+            line(FROM.minusDays(3), SHOPEE, first, "A-1", "Bình giữ nhiệt", 4, 800_000, null),
+            line(FROM.minusDays(3), SHOPEE, third, "C-3", "Ống hút", 2, 100_000, null));
 
         ReportBreakdownResponse report = calculator.calculate(data(rows, skus));
 
@@ -137,9 +137,52 @@ class ReportBreakdownCalculatorImplTest {
         assertThat(empty.skus()).isEmpty();
     }
 
-    private static ReportRawData data(List<ReportRawData.DailyShopRow> rows, List<ReportRawData.SkuRow> skus) {
+    @Test
+    void sumsProfitOnlyFromCostedLinesAndListsLosingSkus() {
+        UUID kettle = UUID.randomUUID();
+        UUID cup = UUID.randomUUID();
+        UUID straw = UUID.randomUUID();
+        List<ReportRawData.DailyShopRow> rows = List.of(
+            new ReportRawData.DailyShopRow(FROM, SHOPEE, 8, 1_800_000, 0, 0),
+            new ReportRawData.DailyShopRow(FROM.plusDays(1), TIKTOK, 2, 300_000, 0, 0),
+            new ReportRawData.DailyShopRow(FROM.minusDays(2), SHOPEE, 5, 1_000_000, 0, 0));
+        List<ReportRawData.LineRow> lines = List.of(
+            line(FROM, SHOPEE, kettle, "K-1", "Ấm siêu tốc", 5, 1_500_000, 300_000L),
+            line(FROM, SHOPEE, cup, "C-1", "Cốc sứ", 3, 300_000, -45_000L),
+            line(FROM.plusDays(1), TIKTOK, straw, "S-1", "Ống hút", 4, 200_000, null),
+            line(FROM.plusDays(1), TIKTOK, cup, "C-1", "Cốc sứ", 1, 100_000, -5_000L),
+            line(FROM.minusDays(2), SHOPEE, kettle, "K-1", "Ấm siêu tốc", 4, 1_000_000, 180_000L));
+
+        ReportBreakdownResponse report = calculator.calculate(data(rows, lines));
+
+        assertThat(report.current().profit()).isEqualTo(250_000);
+        assertThat(report.current().itemRevenue()).isEqualTo(2_100_000);
+        assertThat(report.current().costedRevenue()).isEqualTo(1_900_000);
+        assertThat(report.current().profitCoveragePct()).isEqualByComparingTo("90.48");
+        assertThat(report.previous().profit()).isEqualTo(180_000);
+        assertThat(report.change().profitChange()).isEqualTo(70_000);
+        assertThat(report.channels()).extracting(ReportChannelSlice::profit).containsExactly(255_000L, -5_000L);
+        assertThat(report.lossSkuCount()).isEqualTo(1);
+        assertThat(report.lossSkus()).singleElement().satisfies(sku -> {
+            assertThat(sku.sku()).isEqualTo("C-1");
+            assertThat(sku.profit()).isEqualTo(-50_000);
+            assertThat(sku.marginPct()).isEqualByComparingTo("-12.50");
+        });
+        assertThat(report.skus().getFirst().profit()).isEqualTo(300_000);
+        assertThat(report.skus()).extracting(ReportSkuSlice::sku).containsExactly("K-1", "C-1");
+        assertThat(report.remainder().otherSkuCount()).isEqualTo(1);
+        assertThat(report.daily().stream().filter(point -> point.date().equals(FROM)).findFirst().orElseThrow().profit())
+            .isEqualTo(255_000);
+    }
+
+    private static ReportRawData.LineRow line(LocalDate date, UUID shopId, UUID productId, String sku, String name,
+                                              long units, long revenue, Long profit) {
+        return new ReportRawData.LineRow(date, shopId, productId, sku, name, units, revenue, profit);
+    }
+
+    private static ReportRawData data(List<ReportRawData.DailyShopRow> rows, List<ReportRawData.LineRow> lines) {
         return new ReportRawData(FROM, TO, 7, null, List.of(
             new ReportRawData.ShopInfo(SHOPEE, "shopee", "Shopee Chính"),
-            new ReportRawData.ShopInfo(TIKTOK, "tiktok_shop", "TikTok Shop")), rows, skus);
+            new ReportRawData.ShopInfo(TIKTOK, "tiktok_shop", "TikTok Shop")), rows, lines, List.of());
     }
 }

@@ -58,8 +58,8 @@ public class ReportBreakdownCalculatorImpl implements ReportBreakdownCalculator 
         for (LocalDate date = previousFrom; !date.isAfter(to); date = date.plusDays(1)) {
             days.put(date, new Day());
         }
-        Map<String, long[]> channelCurrent = new LinkedHashMap<>();
-        Map<String, long[]> channelPrevious = new LinkedHashMap<>();
+        Map<String, Slot> channelCurrent = new LinkedHashMap<>();
+        Map<String, Slot> channelPrevious = new LinkedHashMap<>();
         for (ReportRawData.DailyShopRow row : data.daily()) {
             Day day = days.get(row.date());
             if (day == null) {
@@ -69,11 +69,23 @@ public class ReportBreakdownCalculatorImpl implements ReportBreakdownCalculator 
             day.gmv += row.gmv();
             day.cancelledOrders += row.cancelledOrders();
             day.cancelledGmv += row.cancelledGmv();
-            String channel = channels.getOrDefault(row.shopId(), UNKNOWN_CHANNEL);
-            long[] slot = (row.date().isBefore(from) ? channelPrevious : channelCurrent)
-                .computeIfAbsent(channel, key -> new long[2]);
-            slot[0] += row.gmv();
-            slot[1] += row.orders();
+            Slot slot = slot(row.date().isBefore(from) ? channelPrevious : channelCurrent,
+                channels.getOrDefault(row.shopId(), UNKNOWN_CHANNEL));
+            slot.gmv += row.gmv();
+            slot.orders += row.orders();
+        }
+        for (ReportRawData.LineRow line : data.lines()) {
+            Day day = days.get(line.date());
+            if (day == null) {
+                continue;
+            }
+            day.itemRevenue += line.revenue();
+            if (line.profit() != null) {
+                day.profit += line.profit();
+                day.costedRevenue += line.revenue();
+                slot(line.date().isBefore(from) ? channelPrevious : channelCurrent,
+                    channels.getOrDefault(line.shopId(), UNKNOWN_CHANNEL)).profit += line.profit();
+            }
         }
 
         ReportTotals current = totals(days.tailMap(from, true).values());
@@ -81,12 +93,17 @@ public class ReportBreakdownCalculatorImpl implements ReportBreakdownCalculator 
         List<ReportDailyPoint> daily = days.entrySet().stream()
             .map(entry -> new ReportDailyPoint(entry.getKey(), entry.getValue().gmv, entry.getValue().orders,
                 average(entry.getValue().gmv, entry.getValue().orders), entry.getValue().cancelledOrders,
-                !entry.getKey().isBefore(from)))
+                entry.getValue().profit, !entry.getKey().isBefore(from)))
             .toList();
-        SkuBreakdown skus = skus(data.skus(), current, previous);
+        SkuBreakdown skus = skus(data.lines(), from, previousFrom, current, previous);
         return new ReportBreakdownResponse(from, to, previousFrom, previousTo, data.days(), data.shopId(), current,
             previous, change(current, previous), channelSlices(channelCurrent, channelPrevious, current.gmv()),
-            skus.slices(), skus.remainder(), daily, anomalies(daily));
+            skus.slices(), skus.remainder(), skus.losses(), skus.lossCount(),
+            data.missingFeeTypes() == null ? List.of() : data.missingFeeTypes(), daily, anomalies(daily));
+    }
+
+    private static Slot slot(Map<String, Slot> slots, String channel) {
+        return slots.computeIfAbsent(channel, key -> new Slot());
     }
 
     private static ReportTotals totals(Iterable<Day> values) {
@@ -94,13 +111,20 @@ public class ReportBreakdownCalculatorImpl implements ReportBreakdownCalculator 
         long orders = 0;
         long cancelledOrders = 0;
         long cancelledGmv = 0;
+        long profit = 0;
+        long itemRevenue = 0;
+        long costedRevenue = 0;
         for (Day day : values) {
             gmv += day.gmv;
             orders += day.orders;
             cancelledOrders += day.cancelledOrders;
             cancelledGmv += day.cancelledGmv;
+            profit += day.profit;
+            itemRevenue += day.itemRevenue;
+            costedRevenue += day.costedRevenue;
         }
-        return new ReportTotals(gmv, orders, average(gmv, orders), cancelledOrders, cancelledGmv);
+        return new ReportTotals(gmv, orders, average(gmv, orders), cancelledOrders, cancelledGmv, profit, itemRevenue,
+            costedRevenue, itemRevenue == 0 ? null : percent(costedRevenue, itemRevenue));
     }
 
     private static ReportChange change(ReportTotals current, ReportTotals previous) {
@@ -112,37 +136,46 @@ public class ReportBreakdownCalculatorImpl implements ReportBreakdownCalculator 
                 .divide(BigDecimal.valueOf(previous.orders()), 0, RoundingMode.HALF_UP)
                 .longValueExact();
         return new ReportChange(gmvChange, pct, current.orders() - previous.orders(), current.aov() - previous.aov(),
-            ordersEffect, gmvChange - ordersEffect);
+            ordersEffect, gmvChange - ordersEffect, current.profit() - previous.profit());
     }
 
-    private static List<ReportChannelSlice> channelSlices(Map<String, long[]> current, Map<String, long[]> previous,
+    private static List<ReportChannelSlice> channelSlices(Map<String, Slot> current, Map<String, Slot> previous,
                                                           long totalGmv) {
-        Map<String, long[]> keys = new LinkedHashMap<>(current);
-        previous.keySet().forEach(key -> keys.putIfAbsent(key, new long[2]));
+        Map<String, Slot> keys = new LinkedHashMap<>(current);
+        previous.keySet().forEach(key -> keys.putIfAbsent(key, new Slot()));
         return keys.keySet().stream()
             .map(channel -> {
-                long[] now = current.getOrDefault(channel, new long[2]);
-                long before = previous.getOrDefault(channel, new long[2])[0];
-                return new ReportChannelSlice(channel, now[0], now[1], share(now[0], totalGmv), before, now[0] - before);
+                Slot now = current.getOrDefault(channel, new Slot());
+                Slot before = previous.getOrDefault(channel, new Slot());
+                return new ReportChannelSlice(channel, now.gmv, now.orders, share(now.gmv, totalGmv), before.gmv,
+                    now.gmv - before.gmv, now.profit, before.profit);
             })
             .sorted(Comparator.comparingLong(ReportChannelSlice::gmv).reversed()
                 .thenComparing(ReportChannelSlice::channel))
             .toList();
     }
 
-    private SkuBreakdown skus(List<ReportRawData.SkuRow> rows, ReportTotals current, ReportTotals previous) {
+    private SkuBreakdown skus(List<ReportRawData.LineRow> rows, LocalDate from, LocalDate previousFrom,
+                              ReportTotals current, ReportTotals previous) {
         Map<String, SkuAccumulator> byKey = new LinkedHashMap<>();
         long linesCurrent = 0;
         long linesPrevious = 0;
-        for (ReportRawData.SkuRow row : rows) {
+        for (ReportRawData.LineRow row : rows) {
+            if (row.date().isBefore(previousFrom)) {
+                continue;
+            }
             String key = row.productId() != null ? row.productId().toString() : "name:" + Objects.toString(row.name(), "");
             SkuAccumulator sku = byKey.computeIfAbsent(key, ignored -> new SkuAccumulator(row.productId()));
             sku.sku = sku.sku == null ? row.sku() : sku.sku;
             sku.name = sku.name == null ? row.name() : sku.name;
-            if (row.current()) {
-                sku.quantity += row.quantity();
+            if (!row.date().isBefore(from)) {
+                sku.quantity += row.units();
                 sku.revenue += row.revenue();
                 linesCurrent += row.revenue();
+                if (row.profit() != null) {
+                    sku.profit = (sku.profit == null ? 0L : sku.profit) + row.profit();
+                    sku.costedRevenue += row.revenue();
+                }
             } else {
                 sku.previousRevenue += row.revenue();
                 linesPrevious += row.revenue();
@@ -158,9 +191,7 @@ public class ReportBreakdownCalculatorImpl implements ReportBreakdownCalculator 
         int otherCount = 0;
         for (SkuAccumulator sku : ranked) {
             if (sku.revenue > 0 && slices.size() < properties.topSkus()) {
-                slices.add(new ReportSkuSlice(slices.size() + 1, sku.productId, sku.sku, sku.name, sku.quantity,
-                    sku.revenue, share(sku.revenue, current.gmv()), sku.previousRevenue,
-                    sku.revenue - sku.previousRevenue));
+                slices.add(slice(slices.size() + 1, sku, current.gmv()));
                 continue;
             }
             otherGmv += sku.revenue;
@@ -169,8 +200,20 @@ public class ReportBreakdownCalculatorImpl implements ReportBreakdownCalculator 
                 otherCount++;
             }
         }
+        List<SkuAccumulator> losing = ranked.stream().filter(sku -> sku.profit != null && sku.profit < 0)
+            .sorted(Comparator.comparingLong((SkuAccumulator sku) -> sku.profit)).toList();
+        List<ReportSkuSlice> losses = new ArrayList<>();
+        for (SkuAccumulator sku : losing.subList(0, Math.min(losing.size(), properties.topSkus()))) {
+            losses.add(slice(losses.size() + 1, sku, current.gmv()));
+        }
         return new SkuBreakdown(slices, new ReportSkuRemainder(otherCount, otherGmv, otherPrevious,
-            current.gmv() - linesCurrent, previous.gmv() - linesPrevious));
+            current.gmv() - linesCurrent, previous.gmv() - linesPrevious), losses, losing.size());
+    }
+
+    private static ReportSkuSlice slice(int rank, SkuAccumulator sku, long totalGmv) {
+        BigDecimal margin = sku.profit == null || sku.costedRevenue == 0 ? null : percent(sku.profit, sku.costedRevenue);
+        return new ReportSkuSlice(rank, sku.productId, sku.sku, sku.name, sku.quantity, sku.revenue,
+            share(sku.revenue, totalGmv), sku.previousRevenue, sku.revenue - sku.previousRevenue, sku.profit, margin);
     }
 
     private List<ReportAnomaly> anomalies(List<ReportDailyPoint> daily) {
@@ -249,6 +292,15 @@ public class ReportBreakdownCalculatorImpl implements ReportBreakdownCalculator 
         private long gmv;
         private long cancelledOrders;
         private long cancelledGmv;
+        private long profit;
+        private long itemRevenue;
+        private long costedRevenue;
+    }
+
+    private static final class Slot {
+        private long gmv;
+        private long orders;
+        private long profit;
     }
 
     private static final class SkuAccumulator {
@@ -258,12 +310,15 @@ public class ReportBreakdownCalculatorImpl implements ReportBreakdownCalculator 
         private long quantity;
         private long revenue;
         private long previousRevenue;
+        private Long profit;
+        private long costedRevenue;
 
         private SkuAccumulator(UUID productId) {
             this.productId = productId;
         }
     }
 
-    private record SkuBreakdown(List<ReportSkuSlice> slices, ReportSkuRemainder remainder) {
+    private record SkuBreakdown(List<ReportSkuSlice> slices, ReportSkuRemainder remainder,
+                                List<ReportSkuSlice> losses, int lossCount) {
     }
 }

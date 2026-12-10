@@ -8,6 +8,7 @@ public record ReportDailyPoint(
     long orders,
     long aov,
     long cancelledOrders,
+    long profit,
     boolean current
 ) {
 }

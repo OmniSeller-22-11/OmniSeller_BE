@@ -293,17 +293,21 @@ public final class AiEvalContextFactory {
                 rows.add(dayRow(from.plusDays(day), shopId, orders, aov, cancelled * current.path(1).asLong()));
             }
         }
-        List<ReportRawData.SkuRow> skus = new ArrayList<>();
+        List<ReportRawData.LineRow> skus = new ArrayList<>();
+        UUID lineShop = shops.isEmpty() ? null : shops.getFirst().shopId();
         for (JsonNode sku : report.path("skus")) {
             UUID productId = UUID.nameUUIDFromBytes(sku.path("sku").asText().getBytes(StandardCharsets.UTF_8));
-            skus.add(new ReportRawData.SkuRow(productId, sku.path("sku").asText(), sku.path("name").asText(), true,
-                sku.path("quantity").asLong(1), sku.path("current").asLong()));
+            Long profit = sku.has("profit") ? sku.path("profit").asLong() : null;
+            skus.add(new ReportRawData.LineRow(from, lineShop, productId, sku.path("sku").asText(),
+                sku.path("name").asText(), sku.path("quantity").asLong(1), sku.path("current").asLong(), profit));
             if (sku.path("previous").asLong() > 0) {
-                skus.add(new ReportRawData.SkuRow(productId, sku.path("sku").asText(), sku.path("name").asText(), false,
-                    sku.path("quantity").asLong(1), sku.path("previous").asLong()));
+                Long previousProfit = sku.has("previousProfit") ? sku.path("previousProfit").asLong() : null;
+                skus.add(new ReportRawData.LineRow(previousFrom, lineShop, productId, sku.path("sku").asText(),
+                    sku.path("name").asText(), sku.path("quantity").asLong(1), sku.path("previous").asLong(),
+                    previousProfit));
             }
         }
-        return new ReportRawData(from, REPORT_TODAY, days, null, shops, rows, skus);
+        return new ReportRawData(from, REPORT_TODAY, days, null, shops, rows, skus, List.of());
     }
 
     private static ReportRawData.DailyShopRow dayRow(LocalDate date, UUID shopId, long orders, long aov,

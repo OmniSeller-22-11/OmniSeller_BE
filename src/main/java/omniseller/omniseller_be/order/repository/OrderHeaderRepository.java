@@ -19,23 +19,6 @@ public interface OrderHeaderRepository extends JpaRepository<OrderHeader, OrderH
     Page<OrderHeader> findByShopIdIn(List<UUID> shopIds, Pageable pageable);
 
     @Query(value = """
-        SELECT DATE(ordered_at AT TIME ZONE 'Asia/Ho_Chi_Minh') AS d,
-               COALESCE(SUM(total_amount), 0)   AS gmv,
-               COUNT(*)                          AS orders
-          FROM order_header
-         WHERE shop_id = ANY(:shopIds)
-           AND ordered_at >= :startInclusive
-           AND ordered_at <  :endExclusive
-         GROUP BY d
-         ORDER BY d
-        """, nativeQuery = true)
-    List<Object[]> aggregateDailyByShopIds(
-        @org.springframework.data.repository.query.Param("shopIds") UUID[] shopIds,
-        @org.springframework.data.repository.query.Param("startInclusive") Instant startInclusive,
-        @org.springframework.data.repository.query.Param("endExclusive") Instant endExclusive
-    );
-
-    @Query(value = """
         SELECT CAST(COUNT(*) AS BIGINT),
                CAST(COALESCE(SUM(total_amount) FILTER (WHERE status <> 'cancelled'), 0) AS BIGINT),
                CAST(COUNT(*) FILTER (WHERE status = 'completed') AS BIGINT),

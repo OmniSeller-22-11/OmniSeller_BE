@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 public record ReportProperties(
     String zone,
     int defaultDays,
+    int summaryDays,
     int maxDays,
     int topSkus,
     int anomalyMinDays,

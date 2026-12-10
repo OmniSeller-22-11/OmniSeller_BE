@@ -735,14 +735,18 @@
               "name": "Bình giữ nhiệt 900ml",
               "current": 9100000,
               "previous": 6300000,
-              "quantity": 46
+              "quantity": 46,
+              "profit": 1820000,
+              "previousProfit": 1260000
             },
             {
               "sku": "CS-350",
               "name": "Cốc sứ 350ml",
               "current": 3500000,
               "previous": 4200000,
-              "quantity": 35
+              "quantity": 35,
+              "profit": 420000,
+              "previousProfit": 504000
             }
           ]
         }
@@ -761,7 +765,7 @@
       }
     },
     {
-      "name": "sku_with_shipping_gap",
+      "name": "sku_loss_after_fees",
       "spec": {
         "selected": "Doanh thu",
         "report": {
@@ -783,26 +787,28 @@
               "name": "Bình giữ nhiệt 900ml",
               "current": 13300000,
               "previous": 13300000,
-              "quantity": 70
+              "quantity": 70,
+              "profit": -266000,
+              "previousProfit": -266000
             }
           ]
         }
       },
       "expect": {
         "verdictIn": [
-          "ok"
+          "needs_improvement"
         ],
         "metricsAll": [
           "report.gmv",
           "report.orders"
         ],
         "refsAny": [
-          "report.aov_effect"
+          "report.loss_skus"
         ]
       }
     },
     {
-      "name": "fourteen_day_growth",
+      "name": "fourteen_day_profit_focus",
       "spec": {
         "selected": "Doanh thu",
         "report": {
@@ -818,7 +824,19 @@
                 200000
               ]
             }
-          }
+          },
+          "metric": "profit",
+          "skus": [
+            {
+              "sku": "BGN-900",
+              "name": "Bình giữ nhiệt 900ml",
+              "current": 30800000,
+              "previous": 28000000,
+              "quantity": 154,
+              "profit": 4620000,
+              "previousProfit": 4200000
+            }
+          ]
         }
       },
       "expect": {
@@ -830,7 +848,7 @@
           "report.orders"
         ],
         "refsAny": [
-          "report.orders_effect"
+          "report.profit_coverage_pct"
         ]
       }
     },

@@ -25,24 +25,29 @@ public interface OrderLineRepository extends JpaRepository<OrderLine, UUID> {
                                              @Param("limit") int limit);
 
     @Query(value = """
-        SELECT pl.product_id,
+        SELECT DATE(h.ordered_at AT TIME ZONE CAST(:zone AS text)) AS d,
+               h.shop_id,
+               pl.product_id,
                MAX(COALESCE(p.sku, pl.external_sku)),
                MAX(COALESCE(p.name, l.product_name)),
-               h.ordered_at >= :split AS current_period,
+               MAX(p.cost_of_goods),
+               MAX(cp.shipping_cost),
                CAST(SUM(l.quantity) AS BIGINT),
-               CAST(SUM(l.quantity * l.unit_price) AS BIGINT)
+               CAST(SUM(l.quantity * l.unit_price) AS BIGINT),
+               CAST(COUNT(DISTINCT h.id) AS BIGINT)
           FROM order_line l
           JOIN order_header h ON h.id = l.order_id
           LEFT JOIN product_listing pl ON pl.id = l.product_listing_id
           LEFT JOIN product p ON p.id = pl.product_id
+          LEFT JOIN cost_profile cp ON cp.product_id = pl.product_id AND cp.shop_id = h.shop_id
          WHERE h.shop_id = ANY(:shopIds)
            AND h.ordered_at >= :startInclusive
            AND h.ordered_at <  :endExclusive
            AND h.status <> 'cancelled'
-         GROUP BY pl.product_id, CASE WHEN pl.product_id IS NULL THEN l.product_name END, current_period
+         GROUP BY d, h.shop_id, pl.product_id, CASE WHEN pl.product_id IS NULL THEN l.product_name END
         """, nativeQuery = true)
-    List<Object[]> aggregateSkuRevenue(@Param("shopIds") UUID[] shopIds,
+    List<Object[]> aggregateDailyLines(@Param("shopIds") UUID[] shopIds,
                                        @Param("startInclusive") Instant startInclusive,
-                                       @Param("split") Instant split,
-                                       @Param("endExclusive") Instant endExclusive);
+                                       @Param("endExclusive") Instant endExclusive,
+                                       @Param("zone") String zone);
 }

@@ -8,7 +8,14 @@ import omniseller.omniseller_be.order.dto.response.ProductOrderLineResponse;
 import omniseller.omniseller_be.common.exception.BadRequestException;
 import omniseller.omniseller_be.common.exception.NotFoundException;
 import omniseller.omniseller_be.order.config.ReportProperties;
+import omniseller.omniseller_be.ads.dto.response.AdCampaignResponse;
+import omniseller.omniseller_be.ads.service.AdCampaignService;
+import omniseller.omniseller_be.common.exception.FeatureLockedException;
+import omniseller.omniseller_be.common.exception.FeatureNotAvailableException;
+import omniseller.omniseller_be.order.dto.LineCost;
+import omniseller.omniseller_be.order.dto.LineProfits;
 import omniseller.omniseller_be.order.dto.ReportRawData;
+import omniseller.omniseller_be.order.service.LineProfitService;
 import omniseller.omniseller_be.order.dto.response.ReportBreakdownResponse;
 import omniseller.omniseller_be.order.service.ReportBreakdownCalculator;
 import omniseller.omniseller_be.order.entity.OrderHeader;
@@ -25,6 +32,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -46,6 +54,8 @@ public class OrderServiceImpl implements OrderService {
     private final FeatureGateService featureGateService;
     private final ReportBreakdownCalculator reportBreakdownCalculator;
     private final ReportProperties reportProperties;
+    private final LineProfitService lineProfitService;
+    private final AdCampaignService adCampaignService;
 
     @Autowired
     public OrderServiceImpl(OrderHeaderRepository orderHeaderRepository,
@@ -53,19 +63,26 @@ public class OrderServiceImpl implements OrderService {
                             ShopRepository shopRepository,
                             FeatureGateService featureGateService,
                             ReportBreakdownCalculator reportBreakdownCalculator,
-                            ReportProperties reportProperties) {
+                            ReportProperties reportProperties,
+                            LineProfitService lineProfitService,
+                            AdCampaignService adCampaignService) {
         this.orderHeaderRepository = orderHeaderRepository;
         this.orderLineRepository = orderLineRepository;
         this.shopRepository = shopRepository;
         this.featureGateService = featureGateService;
         this.reportBreakdownCalculator = reportBreakdownCalculator;
         this.reportProperties = reportProperties;
+        this.lineProfitService = lineProfitService;
+        this.adCampaignService = adCampaignService;
     }
 
     @Override
     public ReportBreakdownResponse getReportBreakdown(UUID workspaceId, Integer days, UUID shopId) {
         featureGateService.requireFeature(workspaceId, REPORT_FEATURE);
-        int period = days == null ? reportProperties.defaultDays() : days;
+        return breakdown(workspaceId, days == null ? reportProperties.defaultDays() : days, shopId);
+    }
+
+    private ReportBreakdownResponse breakdown(UUID workspaceId, int period, UUID shopId) {
         if (period < 1 || period > reportProperties.maxDays()) {
             throw new BadRequestException(INVALID_DAYS.formatted(reportProperties.maxDays()));
         }
@@ -81,22 +98,29 @@ public class OrderServiceImpl implements OrderService {
             .toList();
         if (shops.isEmpty()) {
             return reportBreakdownCalculator.calculate(new ReportRawData(from, to, period, shopId, shopInfos, List.of(),
-                List.of()));
+                List.of(), List.of()));
         }
         UUID[] shopIds = shops.stream().map(Shop::getId).toArray(UUID[]::new);
         Instant start = previousFrom.atStartOfDay(zone).toInstant();
-        Instant split = from.atStartOfDay(zone).toInstant();
         Instant end = to.plusDays(1).atStartOfDay(zone).toInstant();
         List<ReportRawData.DailyShopRow> daily = orderHeaderRepository
             .aggregateDailyByShop(shopIds, start, end, reportProperties.zone()).stream()
             .map(row -> new ReportRawData.DailyShopRow(toLocalDate(row[0]), (UUID) row[1], number(row[2]),
                 number(row[3]), number(row[4]), number(row[5])))
             .toList();
-        List<ReportRawData.SkuRow> skus = orderLineRepository.aggregateSkuRevenue(shopIds, start, split, end).stream()
-            .map(row -> new ReportRawData.SkuRow((UUID) row[0], (String) row[1], (String) row[2],
-                Boolean.TRUE.equals(row[3]), number(row[4]), number(row[5])))
+        List<LineCost> lines = orderLineRepository.aggregateDailyLines(shopIds, start, end, reportProperties.zone())
+            .stream()
+            .map(row -> new LineCost(toLocalDate(row[0]), (UUID) row[1], (UUID) row[2], (String) row[3],
+                (String) row[4], nullableNumber(row[5]), nullableNumber(row[6]), number(row[7]), number(row[8]),
+                number(row[9])))
             .toList();
-        return reportBreakdownCalculator.calculate(new ReportRawData(from, to, period, shopId, shopInfos, daily, skus));
+        LineProfits profits = lineProfitService.profits(workspaceId, lines);
+        return reportBreakdownCalculator.calculate(new ReportRawData(from, to, period, shopId, shopInfos, daily,
+            profits.lines(), profits.missingFeeTypes()));
+    }
+
+    private static Long nullableNumber(Object value) {
+        return value == null ? null : ((Number) value).longValue();
     }
 
     private static LocalDate toLocalDate(Object value) {
@@ -118,26 +142,29 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public ReportSummaryResponse getReportSummary(UUID workspaceId) {
-        featureGateService.requireFeature(workspaceId, "report");
-        List<UUID> shopIds = shopRepository.findByWorkspaceId(workspaceId).stream()
-            .map(s -> s.getId())
-            .toList();
-        if (shopIds.isEmpty()) {
-            return new ReportSummaryResponse(0L, 0L, 0L, BigDecimal.ZERO);
-        }
-
-        List<OrderHeader> allOrders = orderHeaderRepository.findAll().stream()
-            .filter(o -> shopIds.contains(o.getShopId()))
-            .toList();
-
-        long totalGmv = allOrders.stream().mapToLong(OrderHeader::getTotalAmount).sum();
-        long totalOrders = allOrders.size();
-        long netProfit = Math.round(totalGmv * 0.15);
-        BigDecimal avgRoas = totalOrders > 0 ? new BigDecimal("6.84") : BigDecimal.ZERO;
-
-        return new ReportSummaryResponse(totalGmv, totalOrders, netProfit, avgRoas);
+        featureGateService.requireFeature(workspaceId, REPORT_FEATURE);
+        ReportBreakdownResponse report = breakdown(workspaceId, reportProperties.summaryDays(), null);
+        return new ReportSummaryResponse(report.days(), report.current().gmv(), report.current().orders(),
+            report.current().profit(), report.current().profitCoveragePct(), averageRoas(workspaceId));
     }
 
+    private BigDecimal averageRoas(UUID workspaceId) {
+        List<AdCampaignResponse> campaigns;
+        try {
+            campaigns = adCampaignService.getByWorkspace(workspaceId);
+        } catch (FeatureNotAvailableException | FeatureLockedException e) {
+            return null;
+        }
+        long spend = 0;
+        long gmv = 0;
+        for (AdCampaignResponse campaign : campaigns) {
+            if (campaign.longWindow() != null) {
+                spend += campaign.longWindow().spend();
+                gmv += campaign.longWindow().gmv();
+            }
+        }
+        return spend == 0 ? null : BigDecimal.valueOf(gmv).divide(BigDecimal.valueOf(spend), 2, RoundingMode.HALF_UP);
+    }
 
     @Override
     public List<ProductOrderLineResponse> getRecentLinesForProduct(UUID workspaceId, UUID productId, int limit) {
@@ -191,31 +218,11 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public List<DailyBreakdownResponse> getDailyBreakdown(UUID workspaceId, int days) {
-        featureGateService.requireFeature(workspaceId, "report");
-
-        List<UUID> shopIds = shopRepository.findByWorkspaceId(workspaceId).stream()
-            .map(s -> s.getId())
+        featureGateService.requireFeature(workspaceId, REPORT_FEATURE);
+        return breakdown(workspaceId, days, null).daily().stream()
+            .filter(point -> point.current())
+            .map(point -> new DailyBreakdownResponse(point.date(), point.gmv(), point.orders(), point.profit()))
             .toList();
-        if (shopIds.isEmpty()) {
-            return List.of();
-        }
-
-        ZoneId vn = ZoneId.of("Asia/Ho_Chi_Minh");
-        LocalDate today = LocalDate.now(vn);
-        Instant start = today.minusDays(days - 1).atStartOfDay(vn).toInstant();
-        Instant end = today.plusDays(1).atStartOfDay(vn).toInstant();
-
-        List<Object[]> rows = orderHeaderRepository.aggregateDailyByShopIds(
-            shopIds.toArray(UUID[]::new), start, end
-        );
-
-        return rows.stream().map(row -> {
-            LocalDate date = ((java.sql.Date) row[0]).toLocalDate();
-            long gmv = ((Number) row[1]).longValue();
-            long orders = ((Number) row[2]).longValue();
-            long netProfit = Math.round(gmv * 0.15);
-            return new DailyBreakdownResponse(date, gmv, orders, netProfit);
-        }).toList();
     }
 
     private OrderHeaderResponse toResponse(OrderHeader o) {

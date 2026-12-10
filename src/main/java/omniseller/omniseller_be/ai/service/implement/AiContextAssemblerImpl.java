@@ -145,7 +145,10 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     static final String REPORT_ORDERS = "report.orders";
     static final String REPORT_AOV = "report.aov";
     static final String METRIC_DAY = "day";
-    private static final Set<String> REPORT_METRICS = Set.of("gmv", "orders", "aov", METRIC_DAY);
+    private static final Set<String> REPORT_METRICS = Set.of("gmv", "orders", "aov", "profit", METRIC_DAY);
+    private static final String SKU_UNIT = "SKU";
+    private static final String NOTE_REPORT_NO_COST = "Chưa có giá vốn của sản phẩm nên chưa tính được lãi";
+    private static final String NOTE_REPORT_MISSING_FEES = "Bảng phí sàn còn thiếu: ";
     private static final String METRIC_GMV = "gmv";
     private static final String DROP = "drop";
     private static final DateTimeFormatter DAY_FORMAT = DateTimeFormatter.ofPattern("d/M");
@@ -652,6 +655,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             SOURCE_REPORT);
         builder.fact("report.cancelled_orders", "Số đơn đã huỷ kỳ này",
             BigDecimal.valueOf(report.current().cancelledOrders()), ORDERS, SOURCE_REPORT);
+        addReportProfit(report, builder);
         if (report.current().orders() == 0) {
             builder.notes.add(NOTE_REPORT_EMPTY);
             builder.lower(AiConfidence.LOW);
@@ -693,6 +697,14 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
                 builder.fact(key + ".gmv_change", "Doanh thu SKU " + name + " thay đổi so với kỳ trước",
                     BigDecimal.valueOf(sku.gmvChange()), VND, SOURCE_REPORT);
             }
+            if (sku.profit() != null) {
+                builder.fact(key + ".profit", "Lãi sau phí SKU " + name, BigDecimal.valueOf(sku.profit()), VND,
+                    SOURCE_REPORT);
+                if (sku.marginPct() != null) {
+                    builder.fact(key + ".margin_pct", "Biên lãi sau phí SKU " + name, sku.marginPct(), PERCENT,
+                        SOURCE_REPORT);
+                }
+            }
         }
         if (report.remainder().otherSkuCount() > 0) {
             builder.fact("report.other_skus_gmv", "Doanh thu các SKU còn lại",
@@ -705,6 +717,47 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         addReportAnomalies(report, builder);
         if (focusDate != null) {
             addReportDay(report, focusDate, builder);
+        }
+    }
+
+    private void addReportProfit(ReportBreakdownResponse report, Builder builder) {
+        if (!report.missingFeeTypes().isEmpty()) {
+            builder.notes.add(NOTE_REPORT_MISSING_FEES + String.join(", ", report.missingFeeTypes()));
+            builder.lower(AiConfidence.MEDIUM);
+        }
+        if (report.current().costedRevenue() == 0) {
+            if (report.current().orders() > 0) {
+                builder.notes.add(NOTE_REPORT_NO_COST);
+            }
+            return;
+        }
+        builder.fact("report.profit", "Lãi sau phí kỳ này (trừ giá vốn, phí sàn, thuế khấu trừ, ship người bán chịu; chưa trừ quảng cáo)",
+            BigDecimal.valueOf(report.current().profit()), VND, SOURCE_REPORT);
+        builder.fact("report.profit_coverage_pct", "Phần doanh thu tiền hàng có giá vốn để tính lãi",
+            report.current().profitCoveragePct(), PERCENT, SOURCE_REPORT);
+        if (report.previous().costedRevenue() > 0) {
+            builder.fact("report.previous_profit", "Lãi sau phí kỳ trước", BigDecimal.valueOf(report.previous().profit()),
+                VND, SOURCE_REPORT);
+            builder.fact("report.profit_change", "Lãi sau phí thay đổi so với kỳ trước",
+                BigDecimal.valueOf(report.change().profitChange()), VND, SOURCE_REPORT);
+        }
+        builder.fact("report.loss_sku_count", "Số SKU bán lỗ sau phí trong kỳ", BigDecimal.valueOf(report.lossSkuCount()),
+            SKU_UNIT, SOURCE_REPORT);
+        builder.objects.get("report").put("loss_skus", report.lossSkus().stream().map(sku -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("rank", sku.rank());
+            item.put("sku", sku.sku());
+            item.put("name", sku.name());
+            return item;
+        }).toList());
+        for (ReportSkuSlice sku : report.lossSkus()) {
+            String name = sku.sku() == null ? sku.name() : sku.sku() + " " + sku.name();
+            builder.fact("report.loss_sku_" + sku.rank() + ".profit", "Lãi sau phí SKU lỗ " + name,
+                BigDecimal.valueOf(sku.profit()), VND, SOURCE_REPORT);
+        }
+        if (report.lossSkuCount() > 0) {
+            builder.finding("report.loss_skus", WARNING, "%d SKU bán lỗ sau phí trong kỳ".formatted(report.lossSkuCount()),
+                false, FLOOR_NEEDS_IMPROVEMENT);
         }
     }
 
@@ -735,6 +788,10 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             if (report.previous().orders() > 0) {
                 builder.fact(key + ".gmv_change", "Doanh thu kênh " + label + " thay đổi so với kỳ trước",
                     BigDecimal.valueOf(channel.gmvChange()), VND, SOURCE_REPORT);
+            }
+            if (report.current().costedRevenue() > 0) {
+                builder.fact(key + ".profit", "Lãi sau phí kênh " + label, BigDecimal.valueOf(channel.profit()), VND,
+                    SOURCE_REPORT);
             }
         }
         if (selling.size() > 1 && selling.getFirst().sharePct().compareTo(reportProperties.channelConcentrationPct()) >= 0) {

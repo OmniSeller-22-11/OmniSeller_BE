@@ -12,6 +12,8 @@ public record ReportSkuSlice(
     long gmv,
     BigDecimal sharePct,
     long previousGmv,
-    long gmvChange
+    long gmvChange,
+    Long profit,
+    BigDecimal marginPct
 ) {
 }

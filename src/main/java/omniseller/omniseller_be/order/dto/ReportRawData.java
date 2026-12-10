@@ -11,7 +11,8 @@ public record ReportRawData(
     UUID shopId,
     List<ShopInfo> shops,
     List<DailyShopRow> daily,
-    List<SkuRow> skus
+    List<LineRow> lines,
+    List<String> missingFeeTypes
 ) {
 
     public record ShopInfo(UUID shopId, String channel, String name) {
@@ -21,6 +22,7 @@ public record ReportRawData(
                                long cancelledGmv) {
     }
 
-    public record SkuRow(UUID productId, String sku, String name, boolean current, long quantity, long revenue) {
+    public record LineRow(LocalDate date, UUID shopId, UUID productId, String sku, String name, long units,
+                          long revenue, Long profit) {
     }
 }

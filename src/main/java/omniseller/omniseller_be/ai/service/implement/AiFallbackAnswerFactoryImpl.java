@@ -55,7 +55,7 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
     private static final String CONTENT_HIT_COUNT = "content.hit_count";
     private static final String REPORT_TEMPLATE = "report_explain";
     private static final List<String> REPORT_METRICS = List.of("report.gmv", "report.orders", "report.aov",
-        "report.gmv_change_pct");
+        "report.gmv_change_pct", "report.profit");
     private static final String REPORT_CHANNEL_PREFIX = "report.channel.";
     private static final String REPORT_ANOMALY_PREFIX = "report.anomaly.";
     private static final String WARNING = "warning";
@@ -212,6 +212,11 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
                     + context.fact("report.orders_change")
                         .map(change -> ", " + direction(change.value()) + " " + plain(change.value().abs())
                             + " đơn so với kỳ trước").orElse("");
+                case "profit" -> context.fact("report.profit")
+                    .map(profit -> "Lãi sau phí " + days + " ngày " + money(profit.value()) + context
+                        .fact("report.profit_change").map(change -> ", " + direction(change.value()) + " "
+                            + money(change.value().abs()) + " so với kỳ trước").orElse(""))
+                    .orElse("Chưa tính được lãi vì sản phẩm chưa có giá vốn");
                 case "aov" -> "Giá trị đơn trung bình " + context.fact(AiContextAssemblerImpl.REPORT_AOV)
                     .map(aov -> money(aov.value())).orElse("") + context.fact("report.aov_change")
                     .map(change -> ", " + direction(change.value()) + " " + money(change.value().abs())
@@ -240,6 +245,11 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
         }
         if (ordersEffect.isEmpty() && orders.get().value().signum() > 0) {
             reasons.add(new AiAnswerReason("Kỳ trước chưa có đơn nên chưa so sánh được.", orders.get().key()));
+        }
+        if ("profit".equals(focus)) {
+            context.fact("report.profit_coverage_pct").ifPresent(coverage -> reasons.add(0, new AiAnswerReason(
+                "Lãi tính trên " + percentAbs(coverage.value()) + " doanh thu tiền hàng có giá vốn, chưa trừ quảng cáo.",
+                coverage.key())));
         }
         channelReason(context, report).ifPresent(reasons::add);
         context.fact("report.sku_1.share_pct").ifPresent(share -> reasons.add(new AiAnswerReason(

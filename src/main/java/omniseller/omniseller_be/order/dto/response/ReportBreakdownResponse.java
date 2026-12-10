@@ -17,6 +17,9 @@ public record ReportBreakdownResponse(
     List<ReportChannelSlice> channels,
     List<ReportSkuSlice> skus,
     ReportSkuRemainder remainder,
+    List<ReportSkuSlice> lossSkus,
+    int lossSkuCount,
+    List<String> missingFeeTypes,
     List<ReportDailyPoint> daily,
     List<ReportAnomaly> anomalies
 ) {

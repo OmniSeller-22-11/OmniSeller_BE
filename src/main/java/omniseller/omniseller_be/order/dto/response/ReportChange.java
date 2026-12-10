@@ -8,6 +8,7 @@ public record ReportChange(
     long ordersChange,
     long aovChange,
     long ordersEffect,
-    long aovEffect
+    long aovEffect,
+    long profitChange
 ) {
 }

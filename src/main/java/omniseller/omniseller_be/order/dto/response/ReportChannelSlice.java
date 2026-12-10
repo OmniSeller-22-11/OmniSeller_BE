@@ -8,6 +8,8 @@ public record ReportChannelSlice(
     long orders,
     BigDecimal sharePct,
     long previousGmv,
-    long gmvChange
+    long gmvChange,
+    long profit,
+    long previousProfit
 ) {
 }
