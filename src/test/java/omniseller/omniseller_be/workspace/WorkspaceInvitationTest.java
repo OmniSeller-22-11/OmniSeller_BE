@@ -14,6 +14,7 @@ import omniseller.omniseller_be.common.service.PermissionEvaluatorImpl;
 import omniseller.omniseller_be.shop.dto.response.ShopResponse;
 import omniseller.omniseller_be.shop.service.ShopService;
 import omniseller.omniseller_be.workspace.config.WorkspaceConfig;
+import omniseller.omniseller_be.workspace.service.InvitationMailer;
 import omniseller.omniseller_be.workspace.config.WorkspaceProperties;
 import omniseller.omniseller_be.workspace.dto.AcceptedInvitation;
 import omniseller.omniseller_be.workspace.dto.request.AcceptInvitationRequest;
@@ -73,9 +74,10 @@ class WorkspaceInvitationTest {
     private final ShopService shopService = mock(ShopService.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
     private final AuditService auditService = mock(AuditService.class);
+    private final InvitationMailer mailer = mock(InvitationMailer.class);
     private final WorkspaceServiceImpl service = new WorkspaceServiceImpl(memberships, permissions, membershipShops,
         users, entitlements, workspaces, encoder, shopService, new PermissionEvaluatorImpl(), audit, auditService,
-        WorkspaceConfig.load(new ObjectMapper()), new WorkspaceProperties("https://app.2211.vn", 7, 8));
+        WorkspaceConfig.load(new ObjectMapper()), new WorkspaceProperties("https://app.2211.vn", 7, 8), mailer);
 
     private final List<Permission> saved = new ArrayList<>();
     private final List<MembershipShop> savedShops = new ArrayList<>();
@@ -144,6 +146,20 @@ class WorkspaceInvitationTest {
             Instant.now().plus(8, ChronoUnit.DAYS));
         verify(audit).record(eq(WORKSPACE_ID), eq(ActionType.MEMBER), any(), eq("Mời thành viên lan@example.com"),
             any(), any());
+    }
+
+    @Test
+    void inviteEmailCarriesTheLinkAndTheResponseSaysWhetherItWent() {
+        when(mailer.send(any(), any(), any(), any(), any(), any(), any())).thenReturn(true, false);
+
+        MembershipResponse sent = service.inviteMember(WORKSPACE_ID,
+            new InviteMemberRequest("lan@example.com", MemberRole.STAFF, List.of()));
+
+        verify(mailer).send(eq("lan@example.com"), any(), any(), eq("staff"), eq(sent.inviteUrl()),
+            eq(stored.getInviteExpiresAt()), any());
+        assertThat(sent.inviteEmailSent()).isTrue();
+        when(memberships.findById(stored.getId())).thenReturn(Optional.of(stored));
+        assertThat(service.resendInvite(WORKSPACE_ID, stored.getId()).inviteEmailSent()).isFalse();
     }
 
     @Test

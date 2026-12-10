@@ -35,6 +35,7 @@ import omniseller.omniseller_be.workspace.repository.MembershipRepository;
 import omniseller.omniseller_be.workspace.repository.MembershipShopRepository;
 import omniseller.omniseller_be.workspace.repository.PermissionRepository;
 import omniseller.omniseller_be.workspace.repository.WorkspaceRepository;
+import omniseller.omniseller_be.workspace.service.InvitationMailer;
 import omniseller.omniseller_be.workspace.service.WorkspaceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -99,6 +100,7 @@ public class WorkspaceServiceImpl implements WorkspaceService {
     private final AuditService auditService;
     private final RoleTemplates roleTemplates;
     private final WorkspaceProperties properties;
+    private final InvitationMailer invitationMailer;
     private final SecureRandom random = new SecureRandom();
 
     @Autowired
@@ -114,7 +116,8 @@ public class WorkspaceServiceImpl implements WorkspaceService {
                                 AuditRecorder auditRecorder,
                                 AuditService auditService,
                                 RoleTemplates roleTemplates,
-                                WorkspaceProperties properties) {
+                                WorkspaceProperties properties,
+                                InvitationMailer invitationMailer) {
         this.membershipRepository = membershipRepository;
         this.permissionRepository = permissionRepository;
         this.membershipShopRepository = membershipShopRepository;
@@ -128,6 +131,7 @@ public class WorkspaceServiceImpl implements WorkspaceService {
         this.auditService = auditService;
         this.roleTemplates = roleTemplates;
         this.properties = properties;
+        this.invitationMailer = invitationMailer;
     }
 
     @Override
@@ -171,7 +175,7 @@ public class WorkspaceServiceImpl implements WorkspaceService {
         saveShops(membership.getId(), shopIds);
         applyRoleTemplate(membership);
 
-        MembershipResponse response = toResponse(membership, shops, token);
+        MembershipResponse response = mail(toResponse(membership, shops, token), membership, workspace);
         auditRecorder.record(workspaceId, ActionType.MEMBER, null, MEMBER_INVITED + email, null, state(response));
         return response;
     }
@@ -185,7 +189,8 @@ public class WorkspaceServiceImpl implements WorkspaceService {
         }
         String token = issueToken(membership);
         membershipRepository.save(membership);
-        MembershipResponse response = toResponse(membership, shops(workspaceId), token);
+        MembershipResponse response = mail(toResponse(membership, shops(workspaceId), token), membership,
+            membership.getWorkspace());
         auditRecorder.record(workspaceId, ActionType.MEMBER, null, MEMBER_REINVITED + response.email(), null, null);
         return response;
     }
@@ -383,6 +388,17 @@ public class WorkspaceServiceImpl implements WorkspaceService {
         }
     }
 
+    private MembershipResponse mail(MembershipResponse response, Membership membership, Workspace workspace) {
+        String inviter = permissionEvaluator.current()
+            .flatMap(access -> membershipRepository.findById(access.membershipId()))
+            .map(owner -> owner.getUser().getName())
+            .orElse(null);
+        boolean sent = invitationMailer.send(response.email(), inviter, workspace.getName(), response.role(),
+            response.inviteUrl(), membership.getInviteExpiresAt(),
+            "invite-" + membership.getId() + "-" + membership.getInviteTokenHash().substring(0, 16));
+        return response.withInviteEmailSent(sent);
+    }
+
     private static Permission newPermission(Membership membership, PermissionModule module) {
         Permission permission = new Permission();
         permission.setMembership(membership);
@@ -426,7 +442,8 @@ public class WorkspaceServiceImpl implements WorkspaceService {
                 grants.get(PermissionModule.REPORT), grants.get(PermissionModule.SHOP),
                 grants.get(PermissionModule.TASK_AI), grants.get(PermissionModule.SETTINGS)),
             membership.getStatus() == MemberStatus.INVITED ? membership.getInviteExpiresAt() : null,
-            token == null ? null : properties.frontendUrl() + INVITE_PATH + token);
+            token == null ? null : properties.frontendUrl() + INVITE_PATH + token,
+            null);
     }
 
     private static Map<String, Object> state(MembershipResponse response) {

@@ -16,8 +16,14 @@ public record MembershipResponse(
     List<ShopAccessInfo> shopAccess,
     PermissionSet permissions,
     Instant inviteExpiresAt,
-    String inviteUrl
+    String inviteUrl,
+    Boolean inviteEmailSent
 ) {
+    public MembershipResponse withInviteEmailSent(boolean sent) {
+        return new MembershipResponse(id, userName, email, avatarInitials, role, status, lastActiveAt, allShops,
+            shopAccess, permissions, inviteExpiresAt, inviteUrl, sent);
+    }
+
     public record ShopAccessInfo(UUID shopId, String shopName, String channel) {}
 
     public record PermissionSet(

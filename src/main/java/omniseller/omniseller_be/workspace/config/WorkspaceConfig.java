@@ -21,10 +21,24 @@ import java.util.Map;
 public class WorkspaceConfig {
 
     private static final String ROLE_TEMPLATES = "workspace/role-templates.json";
+    private static final String INVITE_EMAIL = "workspace/invite-email.json";
 
     @Bean
     public RoleTemplates roleTemplates(ObjectMapper objectMapper) {
         return load(objectMapper);
+    }
+
+    @Bean
+    public InviteEmailTemplate inviteEmailTemplate(ObjectMapper objectMapper) {
+        return loadInviteEmail(objectMapper);
+    }
+
+    public static InviteEmailTemplate loadInviteEmail(ObjectMapper objectMapper) {
+        try (InputStream input = new ClassPathResource(INVITE_EMAIL).getInputStream()) {
+            return objectMapper.readValue(input, InviteEmailTemplate.class);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     public static RoleTemplates load(ObjectMapper objectMapper) {
