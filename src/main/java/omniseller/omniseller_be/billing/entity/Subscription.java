@@ -51,4 +51,14 @@ public class Subscription {
 
     @Column(name = "ai_quota_reset_date", nullable = false)
     private LocalDate aiQuotaResetDate;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pending_plan_id")
+    private Plan pendingPlan;
+
+    @Column(name = "pending_billing_cycle", length = 10)
+    private BillingCycle pendingBillingCycle;
+
+    @Column(name = "grace_until")
+    private LocalDate graceUntil;
 }

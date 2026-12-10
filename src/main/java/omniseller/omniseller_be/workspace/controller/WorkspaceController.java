@@ -6,12 +6,14 @@ import omniseller.omniseller_be.workspace.dto.request.InviteMemberRequest;
 import omniseller.omniseller_be.workspace.dto.request.UpdatePermissionRequest;
 import omniseller.omniseller_be.workspace.dto.response.MembershipResponse;
 import omniseller.omniseller_be.workspace.service.WorkspaceService;
+import omniseller.omniseller_be.common.security.RequiresFeature;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
 
 @RestController
+@RequiresFeature("workspace")
 @RequestMapping("/api/workspaces/{workspaceId}/members")
 public class WorkspaceController {
 

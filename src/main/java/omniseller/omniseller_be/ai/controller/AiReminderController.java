@@ -3,12 +3,14 @@ package omniseller.omniseller_be.ai.controller;
 import omniseller.omniseller_be.ai.dto.response.AiReminderResponse;
 import omniseller.omniseller_be.ai.service.AiReminderService;
 import omniseller.omniseller_be.common.dto.ApiResponse;
+import omniseller.omniseller_be.common.security.RequiresFeature;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
 
 @RestController
+@RequiresFeature("ai")
 public class AiReminderController {
 
     private final AiReminderService aiReminderService;

@@ -24,9 +24,7 @@ import omniseller.omniseller_be.auth.repository.UserAccountRepository;
 import omniseller.omniseller_be.auth.service.AuthService;
 import omniseller.omniseller_be.billing.entity.Plan;
 import omniseller.omniseller_be.billing.entity.Subscription;
-import omniseller.omniseller_be.billing.enums.BillingCycle;
-import omniseller.omniseller_be.billing.enums.SubscriptionStatus;
-import omniseller.omniseller_be.billing.repository.PlanRepository;
+import omniseller.omniseller_be.billing.service.SubscriptionLifecycleService;
 import omniseller.omniseller_be.billing.repository.SubscriptionRepository;
 import omniseller.omniseller_be.common.exception.BadRequestException;
 import omniseller.omniseller_be.common.exception.ConflictException;
@@ -52,7 +50,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Map;
@@ -62,7 +59,6 @@ import java.util.UUID;
 @Service
 public class AuthServiceImpl implements AuthService {
 
-    private static final String DEFAULT_PLAN_CODE = "standard";
     private static final String GOOGLE_WORKSPACE_PREFIX = "Cửa hàng của ";
     private static final String GOOGLE_LOGIN_DESCRIPTION = " đăng nhập bằng Google";
     private static final int MAX_NAME_LENGTH = 100;
@@ -72,7 +68,7 @@ public class AuthServiceImpl implements AuthService {
     private final WorkspaceRepository workspaceRepository;
     private final MembershipRepository membershipRepository;
     private final PermissionRepository permissionRepository;
-    private final PlanRepository planRepository;
+    private final SubscriptionLifecycleService lifecycleService;
     private final SubscriptionRepository subscriptionRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
@@ -87,7 +83,7 @@ public class AuthServiceImpl implements AuthService {
                            WorkspaceRepository workspaceRepository,
                            MembershipRepository membershipRepository,
                            PermissionRepository permissionRepository,
-                           PlanRepository planRepository,
+                           SubscriptionLifecycleService lifecycleService,
                            SubscriptionRepository subscriptionRepository,
                            RefreshTokenRepository refreshTokenRepository,
                            PasswordEncoder passwordEncoder,
@@ -101,7 +97,7 @@ public class AuthServiceImpl implements AuthService {
         this.workspaceRepository = workspaceRepository;
         this.membershipRepository = membershipRepository;
         this.permissionRepository = permissionRepository;
-        this.planRepository = planRepository;
+        this.lifecycleService = lifecycleService;
         this.subscriptionRepository = subscriptionRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
@@ -239,20 +235,7 @@ public class AuthServiceImpl implements AuthService {
             permissionRepository.save(permission);
         }
 
-        Plan standardPlan = planRepository.findByCode(DEFAULT_PLAN_CODE)
-            .orElseThrow(() -> new BadRequestException("Default plan not found"));
-
-        LocalDate now = LocalDate.now();
-        Subscription subscription = new Subscription();
-        subscription.setWorkspace(workspace);
-        subscription.setPlan(standardPlan);
-        subscription.setBillingCycle(BillingCycle.MONTHLY);
-        subscription.setCurrentPeriodStart(now);
-        subscription.setCurrentPeriodEnd(now.plusDays(30));
-        subscription.setStatus(SubscriptionStatus.ACTIVE);
-        subscription.setAiUsedCount(0);
-        subscription.setAiQuotaResetDate(now.plusDays(30));
-        subscriptionRepository.save(subscription);
+        lifecycleService.startTrial(workspace);
 
         return membership;
     }

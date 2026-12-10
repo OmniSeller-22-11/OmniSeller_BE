@@ -12,6 +12,7 @@ import omniseller.omniseller_be.site.dto.response.SiteContentResponse;
 import omniseller.omniseller_be.site.dto.response.SiteRevisionResponse;
 import omniseller.omniseller_be.site.service.SiteAssetService;
 import omniseller.omniseller_be.site.service.SiteContentService;
+import omniseller.omniseller_be.common.security.FeatureExempt;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
+@FeatureExempt("Public marketing content edited by 22.11 admins")
 @RequestMapping("/api/site")
 public class SiteController {
 

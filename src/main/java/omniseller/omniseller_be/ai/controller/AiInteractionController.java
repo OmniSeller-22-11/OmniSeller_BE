@@ -13,12 +13,14 @@ import omniseller.omniseller_be.common.dto.PageResponse;
 import omniseller.omniseller_be.common.security.CurrentUser;
 import omniseller.omniseller_be.common.security.JwtClaims;
 import omniseller.omniseller_be.workspace.repository.MembershipRepository;
+import omniseller.omniseller_be.common.security.RequiresFeature;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 import java.util.UUID;
 
 @RestController
+@RequiresFeature("ai")
 public class AiInteractionController {
 
     private final AiInteractionService aiInteractionService;

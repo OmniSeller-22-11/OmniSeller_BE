@@ -65,6 +65,46 @@ class EntitlementServiceImplTest {
         assertEquals("highclass", locked.getRequiredPlan());
     }
 
+    @Test
+    void gracePeriodKeepsFeaturesOpen() {
+        when(subscriptionRepository.findByWorkspaceIdWithPlan(WORKSPACE_ID)).thenReturn(Optional.of(subscription(PREMIUM, SubscriptionStatus.PAST_DUE)));
+        when(planRepository.findAll()).thenReturn(List.of(STANDARD, PREMIUM, HIGHCLASS));
+
+        assertDoesNotThrow(() -> service().requireFeature(WORKSPACE_ID, "pricing"));
+    }
+
+    @Test
+    void shopLimitLocksAndSuggestsTheCheapestPlanWithRoom() {
+        when(subscriptionRepository.findByWorkspaceIdWithPlan(WORKSPACE_ID)).thenReturn(Optional.of(subscription(STANDARD, SubscriptionStatus.ACTIVE)));
+        when(planRepository.findAll()).thenReturn(List.of(HIGHCLASS, PREMIUM, STANDARD));
+
+        assertDoesNotThrow(() -> service().requireShopCapacity(WORKSPACE_ID, 1));
+        FeatureLockedException locked = assertThrows(FeatureLockedException.class,
+            () -> service().requireShopCapacity(WORKSPACE_ID, 2));
+
+        assertEquals("shop_limit", locked.getFeature());
+        assertEquals("premium", locked.getRequiredPlan());
+    }
+
+    @Test
+    void unlimitedStaffNeverLocks() {
+        when(subscriptionRepository.findByWorkspaceIdWithPlan(WORKSPACE_ID)).thenReturn(Optional.of(subscription(HIGHCLASS, SubscriptionStatus.ACTIVE)));
+
+        assertDoesNotThrow(() -> service().requireStaffCapacity(WORKSPACE_ID, 500));
+    }
+
+    @Test
+    void staffLimitCountsStaffWithoutTheOwner() {
+        when(subscriptionRepository.findByWorkspaceIdWithPlan(WORKSPACE_ID)).thenReturn(Optional.of(subscription(STANDARD, SubscriptionStatus.ACTIVE)));
+        when(planRepository.findAll()).thenReturn(List.of(STANDARD, PREMIUM, HIGHCLASS));
+
+        assertDoesNotThrow(() -> service().requireStaffCapacity(WORKSPACE_ID, 0));
+        FeatureLockedException locked = assertThrows(FeatureLockedException.class,
+            () -> service().requireStaffCapacity(WORKSPACE_ID, 1));
+        assertEquals("staff_limit", locked.getFeature());
+        assertEquals("premium", locked.getRequiredPlan());
+    }
+
     private EntitlementServiceImpl service() {
         return new EntitlementServiceImpl(subscriptionRepository, planRepository);
     }
@@ -79,6 +119,9 @@ class EntitlementServiceImplTest {
     private static Plan plan(String code, int price, List<String> features) {
         Plan plan = new Plan();
         plan.setCode(code);
+        plan.setName(code);
+        plan.setMaxShops((short) (price / 140_000));
+        plan.setMaxStaff((short) (price >= 1_000_000 ? -1 : price / 230_000));
         plan.setPriceMonthly(price);
         plan.setFeatureFlags(features);
         return plan;

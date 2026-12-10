@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.common;
 
+import omniseller.omniseller_be.common.security.FeatureExempt;
 import omniseller.omniseller_be.common.security.RequiresFeature;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
@@ -21,15 +22,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FeatureGateCoverageTest {
 
     private static final Pattern WORKSPACE_ROUTE = Pattern.compile("^/(?:api/)?workspaces/\\{workspaceId}/([a-z-]+)");
-    private static final Map<String, String> GATED = Map.of(
-        "products", "product",
-        "cost-profiles", "pricing",
-        "pricing", "pricing",
-        "ad-campaigns", "ads",
-        "promotions", "promotion",
-        "content-checks", "content_check",
-        "orders", "report");
-    private static final Set<String> OPEN = Set.of("shops", "members", "subscription", "audit-log", "ai");
+    private static final Map<String, String> GATED = Map.ofEntries(
+        Map.entry("products", "product"),
+        Map.entry("cost-profiles", "pricing"),
+        Map.entry("pricing", "pricing"),
+        Map.entry("ad-campaigns", "ads"),
+        Map.entry("promotions", "promotion"),
+        Map.entry("content-checks", "content_check"),
+        Map.entry("orders", "report"),
+        Map.entry("shops", "workspace"),
+        Map.entry("members", "workspace"),
+        Map.entry("audit-log", "workspace"),
+        Map.entry("ai", "ai"));
+    private static final Set<String> OPEN = Set.of("subscription", "billing");
 
     @Test
     void everyWorkspaceRouteDeclaresItsFeatureOrIsExplicitlyOpen() throws Exception {
@@ -56,6 +61,9 @@ class FeatureGateCoverageTest {
                     }
                     if (expected == null && !OPEN.contains(segment)) {
                         problems.add(path + " is neither gated nor listed as open");
+                    }
+                    if (OPEN.contains(segment) && !AnnotatedElementUtils.hasAnnotation(controller, FeatureExempt.class)) {
+                        problems.add(path + " is open but its controller has no @FeatureExempt reason");
                     }
                 }
             }

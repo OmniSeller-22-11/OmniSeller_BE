@@ -4,6 +4,7 @@ import omniseller.omniseller_be.audit.dto.response.AuditLogResponse;
 import omniseller.omniseller_be.audit.service.AuditService;
 import omniseller.omniseller_be.common.dto.ApiResponse;
 import omniseller.omniseller_be.common.dto.PageResponse;
+import omniseller.omniseller_be.common.security.RequiresFeature;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,6 +12,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 @RestController
+@RequiresFeature("workspace")
 @RequestMapping("/api/workspaces/{workspaceId}/audit-log")
 public class AuditController {
 

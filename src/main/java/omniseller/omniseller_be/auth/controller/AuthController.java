@@ -21,6 +21,7 @@ import omniseller.omniseller_be.auth.service.AuthService;
 import omniseller.omniseller_be.common.dto.ApiResponse;
 import omniseller.omniseller_be.common.security.CurrentUser;
 import omniseller.omniseller_be.common.security.JwtClaims;
+import omniseller.omniseller_be.common.security.FeatureExempt;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -29,6 +30,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@FeatureExempt("Sign-in, invitations and workspace switching run before a workspace plan applies")
 @RequestMapping("/api/auth")
 public class AuthController {
 

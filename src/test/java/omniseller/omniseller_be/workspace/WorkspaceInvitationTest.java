@@ -5,13 +5,11 @@ import omniseller.omniseller_be.audit.enums.ActionType;
 import omniseller.omniseller_be.audit.service.AuditService;
 import omniseller.omniseller_be.auth.entity.UserAccount;
 import omniseller.omniseller_be.auth.repository.UserAccountRepository;
-import omniseller.omniseller_be.billing.entity.Plan;
-import omniseller.omniseller_be.billing.entity.Subscription;
-import omniseller.omniseller_be.billing.repository.SubscriptionRepository;
 import omniseller.omniseller_be.common.exception.BadRequestException;
 import omniseller.omniseller_be.common.exception.ForbiddenException;
 import omniseller.omniseller_be.common.security.WorkspaceAccessHolder;
 import omniseller.omniseller_be.common.service.AuditRecorder;
+import omniseller.omniseller_be.common.service.EntitlementService;
 import omniseller.omniseller_be.common.service.PermissionEvaluatorImpl;
 import omniseller.omniseller_be.shop.dto.response.ShopResponse;
 import omniseller.omniseller_be.shop.service.ShopService;
@@ -69,14 +67,14 @@ class WorkspaceInvitationTest {
     private final PermissionRepository permissions = mock(PermissionRepository.class);
     private final MembershipShopRepository membershipShops = mock(MembershipShopRepository.class);
     private final UserAccountRepository users = mock(UserAccountRepository.class);
-    private final SubscriptionRepository subscriptions = mock(SubscriptionRepository.class);
+    private final EntitlementService entitlements = mock(EntitlementService.class);
     private final WorkspaceRepository workspaces = mock(WorkspaceRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final ShopService shopService = mock(ShopService.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
     private final AuditService auditService = mock(AuditService.class);
     private final WorkspaceServiceImpl service = new WorkspaceServiceImpl(memberships, permissions, membershipShops,
-        users, subscriptions, workspaces, encoder, shopService, new PermissionEvaluatorImpl(), audit, auditService,
+        users, entitlements, workspaces, encoder, shopService, new PermissionEvaluatorImpl(), audit, auditService,
         WorkspaceConfig.load(new ObjectMapper()), new WorkspaceProperties("https://app.2211.vn", 7, 8));
 
     private final List<Permission> saved = new ArrayList<>();
@@ -88,11 +86,6 @@ class WorkspaceInvitationTest {
     void setUp() {
         workspace.setId(WORKSPACE_ID);
         workspace.setName("22.11 Creative");
-        Plan plan = new Plan();
-        plan.setMaxStaff((short) 5);
-        Subscription subscription = new Subscription();
-        subscription.setPlan(plan);
-        when(subscriptions.findByWorkspaceId(WORKSPACE_ID)).thenReturn(Optional.of(subscription));
         when(workspaces.findById(WORKSPACE_ID)).thenReturn(Optional.of(workspace));
         when(shopService.getShops(WORKSPACE_ID)).thenReturn(List.of(
             new ShopResponse(SHOP_A, "shopee", "Shopee Chính", null, "connected", null, 3),

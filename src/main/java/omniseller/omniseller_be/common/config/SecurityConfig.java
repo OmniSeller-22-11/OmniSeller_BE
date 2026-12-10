@@ -39,6 +39,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/google").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/auth/invitations/*").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/invitations/accept").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/billing/payos/webhook").permitAll()
                 .requestMatchers("/api/plans").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/site/content", "/api/site/assets/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()

@@ -7,6 +7,7 @@ import omniseller.omniseller_be.shop.dto.response.ShopResponse;
 import omniseller.omniseller_be.shop.dto.response.SyncJobResponse;
 import omniseller.omniseller_be.shop.service.ShopService;
 import omniseller.omniseller_be.shop.service.SyncJobService;
+import omniseller.omniseller_be.common.security.RequiresFeature;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
+@RequiresFeature("workspace")
 @RequestMapping("/api/workspaces/{workspaceId}/shops")
 public class ShopController {
 

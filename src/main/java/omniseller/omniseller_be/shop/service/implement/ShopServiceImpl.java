@@ -1,10 +1,8 @@
 package omniseller.omniseller_be.shop.service.implement;
 
+import omniseller.omniseller_be.common.service.EntitlementService;
 import omniseller.omniseller_be.common.service.PermissionEvaluator;
-import omniseller.omniseller_be.billing.entity.Subscription;
-import omniseller.omniseller_be.billing.repository.SubscriptionRepository;
 import omniseller.omniseller_be.common.exception.BadRequestException;
-import omniseller.omniseller_be.common.exception.ForbiddenException;
 import omniseller.omniseller_be.common.exception.NotFoundException;
 import omniseller.omniseller_be.shop.dto.request.ShopRequest;
 import omniseller.omniseller_be.shop.dto.response.ShopPricingProfile;
@@ -28,17 +26,17 @@ import java.util.UUID;
 public class ShopServiceImpl implements ShopService {
 
     private final ShopRepository shopRepository;
-    private final SubscriptionRepository subscriptionRepository;
+    private final EntitlementService entitlementService;
     private final WorkspaceRepository workspaceRepository;
     private final PermissionEvaluator permissionEvaluator;
 
     public ShopServiceImpl(ShopRepository shopRepository,
-                           SubscriptionRepository subscriptionRepository,
+                           EntitlementService entitlementService,
                            WorkspaceRepository workspaceRepository,
                            PermissionEvaluator permissionEvaluator) {
         this.permissionEvaluator = permissionEvaluator;
         this.shopRepository = shopRepository;
-        this.subscriptionRepository = subscriptionRepository;
+        this.entitlementService = entitlementService;
         this.workspaceRepository = workspaceRepository;
     }
 
@@ -52,13 +50,7 @@ public class ShopServiceImpl implements ShopService {
 
     @Override
     public ShopResponse connectShop(UUID workspaceId, ShopRequest request) {
-        Subscription sub = subscriptionRepository.findByWorkspaceId(workspaceId)
-            .orElseThrow(() -> new NotFoundException("Subscription not found"));
-
-        long currentCount = shopRepository.countByWorkspaceId(workspaceId);
-        if (currentCount >= sub.getPlan().getMaxShops()) {
-            throw new ForbiddenException("Đã đạt giới hạn số gian hàng của gói hiện tại (" + sub.getPlan().getMaxShops() + ")");
-        }
+        entitlementService.requireShopCapacity(workspaceId, shopRepository.countByWorkspaceId(workspaceId));
 
         Workspace workspace = workspaceRepository.findById(workspaceId)
             .orElseThrow(() -> new NotFoundException("Workspace not found"));

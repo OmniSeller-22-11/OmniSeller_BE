@@ -4,13 +4,12 @@ import omniseller.omniseller_be.audit.enums.ActionType;
 import omniseller.omniseller_be.audit.service.AuditService;
 import omniseller.omniseller_be.auth.entity.UserAccount;
 import omniseller.omniseller_be.auth.repository.UserAccountRepository;
-import omniseller.omniseller_be.billing.entity.Subscription;
-import omniseller.omniseller_be.billing.repository.SubscriptionRepository;
 import omniseller.omniseller_be.common.exception.BadRequestException;
 import omniseller.omniseller_be.common.exception.ForbiddenException;
 import omniseller.omniseller_be.common.exception.NotFoundException;
 import omniseller.omniseller_be.common.security.WorkspaceAccess;
 import omniseller.omniseller_be.common.service.AuditRecorder;
+import omniseller.omniseller_be.common.service.EntitlementService;
 import omniseller.omniseller_be.common.service.PermissionEvaluator;
 import omniseller.omniseller_be.shop.dto.response.ShopResponse;
 import omniseller.omniseller_be.shop.service.ShopService;
@@ -91,7 +90,7 @@ public class WorkspaceServiceImpl implements WorkspaceService {
     private final PermissionRepository permissionRepository;
     private final MembershipShopRepository membershipShopRepository;
     private final UserAccountRepository userAccountRepository;
-    private final SubscriptionRepository subscriptionRepository;
+    private final EntitlementService entitlementService;
     private final WorkspaceRepository workspaceRepository;
     private final PasswordEncoder passwordEncoder;
     private final ShopService shopService;
@@ -107,7 +106,7 @@ public class WorkspaceServiceImpl implements WorkspaceService {
                                 PermissionRepository permissionRepository,
                                 MembershipShopRepository membershipShopRepository,
                                 UserAccountRepository userAccountRepository,
-                                SubscriptionRepository subscriptionRepository,
+                                EntitlementService entitlementService,
                                 WorkspaceRepository workspaceRepository,
                                 PasswordEncoder passwordEncoder,
                                 ShopService shopService,
@@ -120,7 +119,7 @@ public class WorkspaceServiceImpl implements WorkspaceService {
         this.permissionRepository = permissionRepository;
         this.membershipShopRepository = membershipShopRepository;
         this.userAccountRepository = userAccountRepository;
-        this.subscriptionRepository = subscriptionRepository;
+        this.entitlementService = entitlementService;
         this.workspaceRepository = workspaceRepository;
         this.passwordEncoder = passwordEncoder;
         this.shopService = shopService;
@@ -146,12 +145,7 @@ public class WorkspaceServiceImpl implements WorkspaceService {
         if (request.role() == MemberRole.OWNER) {
             throw new BadRequestException("Cannot invite with OWNER role");
         }
-        Subscription sub = subscriptionRepository.findByWorkspaceId(workspaceId)
-            .orElseThrow(() -> new NotFoundException("Subscription not found"));
-        short maxStaff = sub.getPlan().getMaxStaff();
-        if (maxStaff != -1 && membershipRepository.countByWorkspaceId(workspaceId) >= maxStaff + 1) {
-            throw new ForbiddenException("Đã đạt giới hạn nhân viên của gói hiện tại (" + maxStaff + ")");
-        }
+        entitlementService.requireStaffCapacity(workspaceId, membershipRepository.countByWorkspaceId(workspaceId) - 1);
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         membershipRepository.findByWorkspaceIdAndUserId(workspaceId,
                 userAccountRepository.findByEmail(email).map(UserAccount::getId).orElse(null))

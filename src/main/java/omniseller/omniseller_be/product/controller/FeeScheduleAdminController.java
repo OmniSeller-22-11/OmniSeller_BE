@@ -8,6 +8,7 @@ import omniseller.omniseller_be.common.service.PlatformAdminService;
 import omniseller.omniseller_be.product.dto.request.FeeScheduleRequest;
 import omniseller.omniseller_be.product.dto.response.FeeScheduleResponse;
 import omniseller.omniseller_be.product.service.FeeScheduleService;
+import omniseller.omniseller_be.common.security.FeatureExempt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
+@FeatureExempt("22.11 platform admin tool, not a workspace feature")
 @RequestMapping("/api/admin/fee-schedules")
 public class FeeScheduleAdminController {
 
