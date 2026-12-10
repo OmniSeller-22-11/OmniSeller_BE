@@ -101,4 +101,7 @@ public class AiReminder {
 
     @Column(name = "cleared_at")
     private Instant clearedAt;
+
+    @Column(name = "prepared_until")
+    private Instant preparedUntil;
 }

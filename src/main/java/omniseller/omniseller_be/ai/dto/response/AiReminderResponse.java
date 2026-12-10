@@ -27,6 +27,13 @@ public record AiReminderResponse(
     String suggestion,
     String actionPath,
     List<RadarEvidence> signals,
-    Instant snoozedUntil
+    Instant snoozedUntil,
+    boolean prepared
 ) {
+
+    public AiReminderResponse withPrepared(boolean value) {
+        return new AiReminderResponse(id, reminderType, severity, targetProductId, title, subtitle, actionLabel, status,
+            createdAt, resolvedAt, shopId, targetKey, impactWeekly, confidence, score, impactBasis, suggestion,
+            actionPath, signals, snoozedUntil, value);
+    }
 }

@@ -19,8 +19,16 @@ public record RadarProperties(
     int maxTextLength,
     int tokenWarningDays,
     List<Integer> snoozeDays,
-    Confidence confidence
+    Confidence confidence,
+    Prepare prepare
 ) {
+
+    public record Prepare(
+        boolean enabled,
+        int maxCards,
+        int maxGenerations
+    ) {
+    }
 
     public record Confidence(
         BigDecimal ads,

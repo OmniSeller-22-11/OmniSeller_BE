@@ -1,0 +1,28 @@
+{
+  "prompts": {
+    "ads_below_breakeven": {
+      "template": "ads_advice",
+      "screen": "ads",
+      "question": "Chiến dịch này nên tăng, giảm hay dừng?",
+      "subject": "Chiến dịch quảng cáo đang bị radar cảnh báo lỗ"
+    },
+    "price_below_breakeven": {
+      "template": "price_advice",
+      "screen": "pricing",
+      "question": "Giá này đã ổn chưa, nên đặt bao nhiêu?",
+      "subject": "Sản phẩm đang bán dưới giá hoà vốn"
+    },
+    "promotion_negative_margin": {
+      "template": "promo_check",
+      "screen": "promotions",
+      "question": "Khuyến mãi này có làm SKU nào lỗ và điều kiện đã hợp lý chưa?",
+      "subject": "Chương trình khuyến mãi đang bị radar cảnh báo lỗ"
+    },
+    "listing_violation": {
+      "template": "listing_check",
+      "screen": "product_edit",
+      "question": "Chấm listing này theo tiêu đề, mô tả, từ khoá, danh mục và hình ảnh, kèm bản viết lại nếu cần",
+      "subject": "Listing có nội dung dễ bị sàn phạt"
+    }
+  }
+}

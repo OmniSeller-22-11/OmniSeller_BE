@@ -28,7 +28,7 @@ public final class RadarFixtures {
             List.of(1, 3, 7), new RadarProperties.Confidence(new BigDecimal("0.9"), new BigDecimal("0.7"),
                 new BigDecimal("0.7"), new BigDecimal("0.6"), new BigDecimal("0.9"), new BigDecimal("0.7"),
                 new BigDecimal("0.3"), new BigDecimal("0.3"), new BigDecimal("0.6"), new BigDecimal("0.4"),
-                new BigDecimal("0.3")));
+                new BigDecimal("0.3")), new RadarProperties.Prepare(true, 5, 3));
     }
 
     public static RadarContext context(List<ProductSales> sales, List<ProductResponse> products, List<ShopResponse> shops,

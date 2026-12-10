@@ -135,6 +135,34 @@ class AiInteractionServiceImplTest {
     }
 
     @Test
+    void preparedAnswerOpensOnlyFromTheCacheAndNeverCallsTheModel() {
+        AiInteractionRequest request = request(null);
+        givenMembershipAndContext(request);
+        when(gatewayService.lookupCached(CONTEXT)).thenReturn(Optional.of(result(true, false)));
+        AiInteractionResponse response = emptyResponse();
+        givenSaveAndMapping(request, response);
+
+        assertSame(response, service.askCached(WORKSPACE_ID, MEMBERSHIP_ID, request).orElseThrow());
+
+        verifyNoInteractions(featureGateService);
+        verify(gatewayService, never()).answer(any(), any());
+        assertTrue(saved().isCached());
+    }
+
+    @Test
+    void missingPreparedAnswerReturnsNothingWithoutSpendingQuota() {
+        AiInteractionRequest request = request(null);
+        givenMembershipAndContext(request);
+        when(gatewayService.lookupCached(CONTEXT)).thenReturn(Optional.empty());
+
+        assertTrue(service.askCached(WORKSPACE_ID, MEMBERSHIP_ID, request).isEmpty());
+
+        verifyNoInteractions(featureGateService);
+        verify(gatewayService, never()).answer(any(), any());
+        verify(aiInteractionRepository, never()).save(any());
+    }
+
+    @Test
     void ruleBasedFallbackIsSavedAndTheQuotaIsReturned() {
         AiInteractionRequest request = request(null);
         givenMembershipAndContext(request);

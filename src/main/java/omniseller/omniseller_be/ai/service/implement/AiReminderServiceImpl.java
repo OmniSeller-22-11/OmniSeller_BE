@@ -58,9 +58,11 @@ public class AiReminderServiceImpl implements AiReminderService {
     @Override
     @Transactional(readOnly = true)
     public List<AiReminderResponse> getActiveReminders(UUID workspaceId) {
+        Instant now = clock.instant();
         return permissionEvaluator.visible(aiReminderRepository.findRanked(workspaceId, ReminderStatus.OPEN),
                 AiReminder::getShopId).stream()
-            .map(mapper::toResponse)
+            .map(card -> mapper.toResponse(card)
+                .withPrepared(card.getPreparedUntil() != null && card.getPreparedUntil().isAfter(now)))
             .toList();
     }
 

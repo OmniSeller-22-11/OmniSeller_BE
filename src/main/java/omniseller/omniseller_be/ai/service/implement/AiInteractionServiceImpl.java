@@ -89,15 +89,10 @@ public class AiInteractionServiceImpl implements AiInteractionService {
     @Override
     public AiInteractionResponse askAi(UUID workspaceId, UUID membershipId, AiInteractionRequest request,
                                        AiStreamListener listener) {
-        Membership membership = membershipRepository.findById(membershipId)
-            .orElseThrow(() -> new NotFoundException("Membership not found"));
-        permissionEvaluator.requireShop(request.shopId());
-        Product product = request.productId() == null ? null
-            : productRepository.findByIdAndWorkspaceId(request.productId(), workspaceId)
-                .orElseThrow(() -> new NotFoundException("Product not found"));
-        Shop shop = request.shopId() == null ? null
-            : shopRepository.findByIdAndWorkspaceId(request.shopId(), workspaceId)
-                .orElseThrow(() -> new NotFoundException("Shop not found"));
+        Target target = target(workspaceId, membershipId, request);
+        Membership membership = target.membership();
+        Product product = target.product();
+        Shop shop = target.shop();
         AiContext context = contextAssembler.assemble(workspaceId, request);
 
         Optional<AiGatewayResult> cached = gatewayService.lookupCached(context);
@@ -117,6 +112,31 @@ public class AiInteractionServiceImpl implements AiInteractionService {
             refundQuota(workspaceId, e);
             throw e;
         }
+    }
+
+    @Override
+    public Optional<AiInteractionResponse> askCached(UUID workspaceId, UUID membershipId,
+                                                     AiInteractionRequest request) {
+        Target target = target(workspaceId, membershipId, request);
+        AiContext context = contextAssembler.assemble(workspaceId, request);
+        return gatewayService.lookupCached(context)
+            .map(result -> save(request, target.membership(), target.product(), target.shop(), context, result));
+    }
+
+    private Target target(UUID workspaceId, UUID membershipId, AiInteractionRequest request) {
+        Membership membership = membershipRepository.findById(membershipId)
+            .orElseThrow(() -> new NotFoundException("Membership not found"));
+        permissionEvaluator.requireShop(request.shopId());
+        Product product = request.productId() == null ? null
+            : productRepository.findByIdAndWorkspaceId(request.productId(), workspaceId)
+                .orElseThrow(() -> new NotFoundException("Product not found"));
+        Shop shop = request.shopId() == null ? null
+            : shopRepository.findByIdAndWorkspaceId(request.shopId(), workspaceId)
+                .orElseThrow(() -> new NotFoundException("Shop not found"));
+        return new Target(membership, product, shop);
+    }
+
+    private record Target(Membership membership, Product product, Shop shop) {
     }
 
     private AiInteractionResponse save(AiInteractionRequest request, Membership membership, Product product,

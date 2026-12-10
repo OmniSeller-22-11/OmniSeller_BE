@@ -6,6 +6,7 @@ import omniseller.omniseller_be.ai.dto.request.AiUserActionRequest;
 import omniseller.omniseller_be.ai.dto.response.AiInteractionResponse;
 import omniseller.omniseller_be.common.dto.PageResponse;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public interface AiInteractionService {
@@ -14,6 +15,8 @@ public interface AiInteractionService {
 
     AiInteractionResponse askAi(UUID workspaceId, UUID membershipId, AiInteractionRequest request,
                                 AiStreamListener listener);
+
+    Optional<AiInteractionResponse> askCached(UUID workspaceId, UUID membershipId, AiInteractionRequest request);
 
     PageResponse<AiInteractionResponse> getHistory(UUID membershipId, String search, int page, int size);
 

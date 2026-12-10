@@ -2,7 +2,9 @@ package omniseller.omniseller_be.ai.service.implement;
 
 import omniseller.omniseller_be.ai.entity.AiReminder;
 import omniseller.omniseller_be.ai.enums.ReminderStatus;
+import omniseller.omniseller_be.ai.dto.response.AiReminderResponse;
 import omniseller.omniseller_be.ai.mapper.AiReminderMapper;
+import omniseller.omniseller_be.ai.mapper.AiReminderMapperImpl;
 import omniseller.omniseller_be.ai.radar.RadarFixtures;
 import omniseller.omniseller_be.ai.repository.AiReminderRepository;
 import omniseller.omniseller_be.ai.service.RadarService;
@@ -28,6 +30,8 @@ import static omniseller.omniseller_be.ai.radar.RadarFixtures.SHOP_A;
 import static omniseller.omniseller_be.ai.radar.RadarFixtures.SHOP_B;
 import static omniseller.omniseller_be.ai.radar.RadarFixtures.WORKSPACE_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -36,11 +40,27 @@ import static org.mockito.Mockito.when;
 class AiReminderServiceImplTest {
 
     private final AiReminderRepository repository = mock(AiReminderRepository.class);
-    private final AiReminderMapper mapper = mock(AiReminderMapper.class);
+    private final AiReminderMapper mapper = new AiReminderMapperImpl();
 
     @AfterEach
     void clear() {
         WorkspaceAccessHolder.clear();
+    }
+
+    @Test
+    void cardsSayWhetherAnAiAnswerIsStillReady() {
+        AiReminder ready = card(ReminderStatus.OPEN, null);
+        ready.setPreparedUntil(NOW.plus(Duration.ofHours(2)));
+        AiReminder expired = card(ReminderStatus.OPEN, null);
+        expired.setPreparedUntil(NOW.minusSeconds(1));
+        AiReminder never = card(ReminderStatus.OPEN, null);
+        when(repository.findRanked(WORKSPACE_ID, ReminderStatus.OPEN)).thenReturn(List.of(ready, expired, never));
+
+        List<AiReminderResponse> cards = service().getActiveReminders(WORKSPACE_ID);
+
+        assertTrue(cards.get(0).prepared());
+        assertFalse(cards.get(1).prepared());
+        assertFalse(cards.get(2).prepared());
     }
 
     @Test

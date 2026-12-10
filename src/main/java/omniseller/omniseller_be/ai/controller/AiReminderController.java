@@ -1,9 +1,14 @@
 package omniseller.omniseller_be.ai.controller;
 
+import omniseller.omniseller_be.ai.dto.response.AiInteractionResponse;
 import omniseller.omniseller_be.ai.dto.response.AiReminderResponse;
 import omniseller.omniseller_be.ai.service.AiReminderService;
+import omniseller.omniseller_be.ai.service.ReminderAnswerService;
 import omniseller.omniseller_be.common.dto.ApiResponse;
+import omniseller.omniseller_be.common.security.CurrentUser;
+import omniseller.omniseller_be.common.security.JwtClaims;
 import omniseller.omniseller_be.common.security.RequiresFeature;
+import omniseller.omniseller_be.workspace.repository.MembershipRepository;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,10 +26,17 @@ public class AiReminderController {
 
     private final AiReminderService aiReminderService;
     private final HealthReportService healthReportService;
+    private final ReminderAnswerService reminderAnswerService;
+    private final MembershipRepository membershipRepository;
 
-    public AiReminderController(AiReminderService aiReminderService, HealthReportService healthReportService) {
+    public AiReminderController(AiReminderService aiReminderService,
+                                HealthReportService healthReportService,
+                                ReminderAnswerService reminderAnswerService,
+                                MembershipRepository membershipRepository) {
         this.aiReminderService = aiReminderService;
         this.healthReportService = healthReportService;
+        this.reminderAnswerService = reminderAnswerService;
+        this.membershipRepository = membershipRepository;
     }
 
     @GetMapping("/api/workspaces/{workspaceId}/ai/reminders")
@@ -53,6 +65,16 @@ public class AiReminderController {
     public ApiResponse<AiReminderResponse> snoozeReminder(@PathVariable UUID id,
                                                          @Valid @RequestBody SnoozeReminderRequest request) {
         return ApiResponse.ok(aiReminderService.snoozeReminder(id, request.days()));
+    }
+
+    @PostMapping("/api/workspaces/{workspaceId}/ai/reminders/{id}/open")
+    public ApiResponse<AiInteractionResponse> openReminder(@PathVariable UUID workspaceId,
+                                                           @PathVariable UUID id,
+                                                           @CurrentUser JwtClaims claims) {
+        UUID membershipId = membershipRepository.findByWorkspaceIdAndUserId(workspaceId, claims.userId())
+            .orElseThrow()
+            .getId();
+        return ApiResponse.ok(reminderAnswerService.open(workspaceId, membershipId, id).orElse(null));
     }
 
     @PatchMapping("/api/ai/reminders/{id}/resolve")

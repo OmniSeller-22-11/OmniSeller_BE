@@ -14,17 +14,31 @@ import java.io.InputStream;
 public class AiConfig {
 
     private static final String GUARDRAILS_LOCATION = "ai/guardrails.json";
+    private static final String REMINDER_PROMPTS_LOCATION = "ai/reminder-prompts.json";
 
     @Bean
     public AiGuardrails aiGuardrails(ObjectMapper objectMapper) {
         return loadGuardrails(objectMapper);
     }
 
+    @Bean
+    public ReminderPrompts reminderPrompts(ObjectMapper objectMapper) {
+        return loadReminderPrompts(objectMapper);
+    }
+
     public static AiGuardrails loadGuardrails(ObjectMapper objectMapper) {
-        try (InputStream input = new ClassPathResource(GUARDRAILS_LOCATION).getInputStream()) {
-            return objectMapper.readValue(input, AiGuardrails.class);
+        return load(objectMapper, GUARDRAILS_LOCATION, AiGuardrails.class);
+    }
+
+    public static ReminderPrompts loadReminderPrompts(ObjectMapper objectMapper) {
+        return load(objectMapper, REMINDER_PROMPTS_LOCATION, ReminderPrompts.class);
+    }
+
+    private static <T> T load(ObjectMapper objectMapper, String location, Class<T> type) {
+        try (InputStream input = new ClassPathResource(location).getInputStream()) {
+            return objectMapper.readValue(input, type);
         } catch (IOException e) {
-            throw new IllegalStateException("Cannot load AI guardrails " + GUARDRAILS_LOCATION, e);
+            throw new IllegalStateException("Cannot load AI resource " + location, e);
         }
     }
 }
