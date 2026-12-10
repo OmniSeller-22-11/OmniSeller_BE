@@ -43,6 +43,18 @@ public class Membership {
     @Column(name = "invite_expires_at")
     private Instant inviteExpiresAt;
 
+    @Column(name = "all_shops", nullable = false)
+    private boolean allShops = true;
+
+    @Column(name = "invite_token_hash", length = 64)
+    private String inviteTokenHash;
+
+    @Column(name = "invited_by")
+    private UUID invitedBy;
+
+    @Column(name = "accepted_at")
+    private Instant acceptedAt;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 }

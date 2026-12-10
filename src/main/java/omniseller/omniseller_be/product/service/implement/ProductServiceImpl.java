@@ -1,5 +1,11 @@
 package omniseller.omniseller_be.product.service.implement;
 
+import java.util.Map;
+import java.util.LinkedHashMap;
+import omniseller.omniseller_be.workspace.enums.PermissionModule;
+import omniseller.omniseller_be.audit.enums.ActionType;
+import omniseller.omniseller_be.common.service.AuditRecorder;
+import omniseller.omniseller_be.common.service.PermissionEvaluator;
 import omniseller.omniseller_be.common.exception.NotFoundException;
 import omniseller.omniseller_be.common.service.FeatureGateService;
 import omniseller.omniseller_be.product.dto.request.ProductRequest;
@@ -24,13 +30,24 @@ import java.util.UUID;
 @Transactional
 public class ProductServiceImpl implements ProductService {
 
+    private static final String PRODUCT_CREATED = "Tạo sản phẩm ";
+    private static final String PRODUCT_UPDATED = "Sửa sản phẩm ";
+    private static final String PRODUCT_DELETED = "Xoá sản phẩm ";
+    private static final String PRICE_CHANGED = "Sửa giá ";
+
     private final ProductRepository productRepository;
     private final WorkspaceRepository workspaceRepository;
     private final FeatureGateService featureGateService;
+    private final PermissionEvaluator permissionEvaluator;
+    private final AuditRecorder auditRecorder;
 
     public ProductServiceImpl(ProductRepository productRepository,
                               WorkspaceRepository workspaceRepository,
-                              FeatureGateService featureGateService) {
+                              FeatureGateService featureGateService,
+                              PermissionEvaluator permissionEvaluator,
+                              AuditRecorder auditRecorder) {
+        this.auditRecorder = auditRecorder;
+        this.permissionEvaluator = permissionEvaluator;
         this.productRepository = productRepository;
         this.workspaceRepository = workspaceRepository;
         this.featureGateService = featureGateService;
@@ -66,6 +83,8 @@ public class ProductServiceImpl implements ProductService {
         product.setSku("SKU-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         applyRequest(product, request);
         product.setCreatedAt(Instant.now());
+        auditRecorder.record(workspaceId, ActionType.PRODUCT, null, PRODUCT_CREATED + request.name(), null,
+            snapshot(product));
         product.setUpdatedAt(Instant.now());
 
         return toResponse(productRepository.save(product));
@@ -75,7 +94,20 @@ public class ProductServiceImpl implements ProductService {
     public ProductResponse updateProduct(UUID workspaceId, UUID productId, ProductRequest request) {
         featureGateService.requireFeature(workspaceId, "product");
         Product product = findProduct(workspaceId, productId);
+        Map<String, Object> pricesBefore = prices(product);
+        Map<String, Object> before = snapshot(product);
         applyRequest(product, request);
+        Map<String, Object> pricesAfter = prices(product);
+        if (!pricesBefore.equals(pricesAfter)) {
+            permissionEvaluator.require(PermissionModule.PRICE, true);
+            auditRecorder.record(workspaceId, ActionType.PRICE, null, PRICE_CHANGED + product.getSku(), pricesBefore,
+                pricesAfter);
+        }
+        Map<String, Object> after = snapshot(product);
+        if (!before.equals(after)) {
+            auditRecorder.record(workspaceId, ActionType.PRODUCT, null, PRODUCT_UPDATED + product.getSku(), before,
+                after);
+        }
         product.setUpdatedAt(Instant.now());
         return toResponse(productRepository.save(product));
     }
@@ -84,6 +116,8 @@ public class ProductServiceImpl implements ProductService {
     public void deleteProduct(UUID workspaceId, UUID productId) {
         featureGateService.requireFeature(workspaceId, "product");
         Product product = findProduct(workspaceId, productId);
+        auditRecorder.record(workspaceId, ActionType.PRODUCT, null, PRODUCT_DELETED + product.getSku(),
+            snapshot(product), null);
         productRepository.delete(product);
     }
 
@@ -94,6 +128,26 @@ public class ProductServiceImpl implements ProductService {
             throw new NotFoundException("Product not found in this workspace");
         }
         return product;
+    }
+
+    private static Map<String, Object> prices(Product product) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("price", product.getPrice());
+        values.put("originalPrice", product.getOriginalPrice());
+        values.put("costOfGoods", product.getCostOfGoods());
+        return values;
+    }
+
+    private static Map<String, Object> snapshot(Product product) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("name", product.getName());
+        values.put("description", product.getDescription());
+        values.put("categoryPath", product.getCategoryPath());
+        values.put("brand", product.getBrand());
+        values.put("stock", product.getStock());
+        values.put("images", product.getImages() == null ? List.of() : List.copyOf(product.getImages()));
+        values.put("tags", product.getTags() == null ? List.of() : List.copyOf(product.getTags()));
+        return values;
     }
 
     private void applyRequest(Product product, ProductRequest request) {

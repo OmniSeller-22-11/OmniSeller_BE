@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.shop.service.implement;
 
+import omniseller.omniseller_be.common.service.PermissionEvaluator;
 import omniseller.omniseller_be.billing.entity.Subscription;
 import omniseller.omniseller_be.billing.repository.SubscriptionRepository;
 import omniseller.omniseller_be.common.exception.BadRequestException;
@@ -29,10 +30,13 @@ public class ShopServiceImpl implements ShopService {
     private final ShopRepository shopRepository;
     private final SubscriptionRepository subscriptionRepository;
     private final WorkspaceRepository workspaceRepository;
+    private final PermissionEvaluator permissionEvaluator;
 
     public ShopServiceImpl(ShopRepository shopRepository,
                            SubscriptionRepository subscriptionRepository,
-                           WorkspaceRepository workspaceRepository) {
+                           WorkspaceRepository workspaceRepository,
+                           PermissionEvaluator permissionEvaluator) {
+        this.permissionEvaluator = permissionEvaluator;
         this.shopRepository = shopRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.workspaceRepository = workspaceRepository;
@@ -41,7 +45,7 @@ public class ShopServiceImpl implements ShopService {
     @Override
     @Transactional(readOnly = true)
     public List<ShopResponse> getShops(UUID workspaceId) {
-        return shopRepository.findByWorkspaceId(workspaceId).stream()
+        return permissionEvaluator.visible(shopRepository.findByWorkspaceId(workspaceId), Shop::getId).stream()
             .map(this::toResponse)
             .toList();
     }

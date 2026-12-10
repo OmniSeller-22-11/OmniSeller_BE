@@ -1,5 +1,12 @@
 package omniseller.omniseller_be.auth.controller;
 
+import java.util.UUID;
+import java.util.List;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.GetMapping;
+import omniseller.omniseller_be.auth.dto.response.WorkspaceInfo;
+import omniseller.omniseller_be.workspace.dto.response.InvitationResponse;
+import omniseller.omniseller_be.workspace.dto.request.AcceptInvitationRequest;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -88,6 +95,36 @@ public class AuthController {
         authService.logout(claims.userId(), claims.workspaceId());
         clearRefreshCookie(servletResponse);
         return ResponseEntity.ok(ApiResponse.ok(null));
+    }
+
+    @GetMapping("/invitations/{token}")
+    public ResponseEntity<ApiResponse<InvitationResponse>> getInvitation(@PathVariable String token) {
+        return ResponseEntity.ok(ApiResponse.ok(authService.getInvitation(token)));
+    }
+
+    @PostMapping("/invitations/accept")
+    public ResponseEntity<ApiResponse<AuthResponse>> acceptInvitation(
+            @CurrentUser JwtClaims claims,
+            @Valid @RequestBody AcceptInvitationRequest request,
+            HttpServletResponse servletResponse) {
+        AuthWithRefresh result = authService.acceptInvitation(request, claims == null ? null : claims.userId());
+        addRefreshCookie(servletResponse, result.rawRefreshToken());
+        return ResponseEntity.ok(ApiResponse.ok(result.response()));
+    }
+
+    @GetMapping("/workspaces")
+    public ResponseEntity<ApiResponse<List<WorkspaceInfo>>> workspaces(@CurrentUser JwtClaims claims) {
+        return ResponseEntity.ok(ApiResponse.ok(authService.workspaces(claims.userId())));
+    }
+
+    @PostMapping("/switch-workspace/{workspaceId}")
+    public ResponseEntity<ApiResponse<AuthResponse>> switchWorkspace(
+            @CurrentUser JwtClaims claims,
+            @PathVariable UUID workspaceId,
+            HttpServletResponse servletResponse) {
+        AuthWithRefresh result = authService.switchWorkspace(claims.userId(), workspaceId);
+        addRefreshCookie(servletResponse, result.rawRefreshToken());
+        return ResponseEntity.ok(ApiResponse.ok(result.response()));
     }
 
     private void addRefreshCookie(HttpServletResponse response, String token) {

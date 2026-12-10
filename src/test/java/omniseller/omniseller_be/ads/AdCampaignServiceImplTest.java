@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.ads;
 
+import omniseller.omniseller_be.common.service.PermissionEvaluatorImpl;
 import omniseller.omniseller_be.ads.dto.AdWindowTotals;
 import omniseller.omniseller_be.ads.dto.request.AdSimulationRequest;
 import omniseller.omniseller_be.ads.dto.response.AdCampaignPerformanceResponse;
@@ -79,7 +80,8 @@ class AdCampaignServiceImplTest {
         service = new AdCampaignServiceImpl(campaigns, daily, mock(ProductRepository.class), mock(ShopRepository.class),
             mock(WorkspaceRepository.class), mock(FeatureGateService.class), productService,
             mock(CostProfileService.class), new PricingServiceImpl(shopService, feeScheduleService,
-                new ProfitCalculatorImpl()), AiEvalContextFactory.ADS);
+                new ProfitCalculatorImpl(), new PermissionEvaluatorImpl()), AiEvalContextFactory.ADS,
+            new PermissionEvaluatorImpl());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.ads.service.implement;
 
+import omniseller.omniseller_be.common.service.PermissionEvaluator;
 import omniseller.omniseller_be.ads.config.AdsProperties;
 import omniseller.omniseller_be.ads.dto.AdWindowTotals;
 import omniseller.omniseller_be.ads.dto.request.AdCampaignRequest;
@@ -70,6 +71,7 @@ public class AdCampaignServiceImpl implements AdCampaignService {
     private final CostProfileService costProfileService;
     private final PricingService pricingService;
     private final AdsProperties properties;
+    private final PermissionEvaluator permissionEvaluator;
 
     @Autowired
     public AdCampaignServiceImpl(AdCampaignRepository adCampaignRepository,
@@ -81,7 +83,9 @@ public class AdCampaignServiceImpl implements AdCampaignService {
                                  ProductService productService,
                                  CostProfileService costProfileService,
                                  PricingService pricingService,
-                                 AdsProperties properties) {
+                                 AdsProperties properties,
+                                 PermissionEvaluator permissionEvaluator) {
+        this.permissionEvaluator = permissionEvaluator;
         this.adCampaignRepository = adCampaignRepository;
         this.dailyRepository = dailyRepository;
         this.productRepository = productRepository;
@@ -98,7 +102,8 @@ public class AdCampaignServiceImpl implements AdCampaignService {
     @Transactional(readOnly = true)
     public List<AdCampaignResponse> getByWorkspace(UUID workspaceId) {
         featureGateService.requireFeature(workspaceId, FEATURE);
-        return adCampaignRepository.findByWorkspaceId(workspaceId).stream()
+        return permissionEvaluator.visible(adCampaignRepository.findByWorkspaceId(workspaceId),
+                campaign -> campaign.getShop() == null ? null : campaign.getShop().getId()).stream()
             .map(campaign -> {
                 AdCampaignStatsResponse stats = stats(campaign);
                 Optional<AdEconomicsResponse> economics = economicsFor(workspaceId, campaign, stats);
@@ -110,6 +115,7 @@ public class AdCampaignServiceImpl implements AdCampaignService {
     @Override
     public AdCampaignResponse create(UUID workspaceId, AdCampaignRequest request) {
         featureGateService.requireFeature(workspaceId, FEATURE);
+        permissionEvaluator.requireShop(request.shopId());
         Workspace workspace = workspaceRepository.findById(workspaceId)
             .orElseThrow(() -> new NotFoundException("Workspace not found"));
         Product product = productRepository.findByIdAndWorkspaceId(request.productId(), workspaceId)
@@ -179,6 +185,7 @@ public class AdCampaignServiceImpl implements AdCampaignService {
     @Transactional(readOnly = true)
     public AdEconomicsResponse simulate(UUID workspaceId, AdSimulationRequest request) {
         featureGateService.requireFeature(workspaceId, FEATURE);
+        permissionEvaluator.requireShop(request.shopId());
         return economics(workspaceId, request.productId(), request.shopId(), request.dailyBudget(), request.roas(),
             request.targetMarginPct());
     }
@@ -189,6 +196,7 @@ public class AdCampaignServiceImpl implements AdCampaignService {
         if (!campaign.getWorkspace().getId().equals(workspaceId)) {
             throw new NotFoundException(CAMPAIGN_NOT_FOUND);
         }
+        permissionEvaluator.requireShop(campaign.getShop() == null ? null : campaign.getShop().getId());
         return campaign;
     }
 

@@ -1,6 +1,8 @@
 package omniseller.omniseller_be.promotion.service.implement;
 
+import omniseller.omniseller_be.common.service.PermissionEvaluator;
 import omniseller.omniseller_be.common.exception.BadRequestException;
+import omniseller.omniseller_be.common.exception.ForbiddenException;
 import omniseller.omniseller_be.common.exception.FeatureLockedException;
 import omniseller.omniseller_be.common.exception.FeatureNotAvailableException;
 import omniseller.omniseller_be.common.exception.NotFoundException;
@@ -52,6 +54,8 @@ import java.util.UUID;
 @Transactional
 public class PromotionServiceImpl implements PromotionService {
 
+    private static final String SHOP_DENIED = "Bạn không được giao gian hàng của khuyến mãi này";
+
     private static final String FEATURE = "promotion";
     private static final String NOT_FOUND = "Không tìm thấy khuyến mãi";
     private static final String NO_SHOP = "Khuyến mãi chưa gắn gian hàng nên chưa tính được lãi";
@@ -71,6 +75,7 @@ public class PromotionServiceImpl implements PromotionService {
     private final CostProfileService costProfileService;
     private final PricingService pricingService;
     private final PromotionProperties properties;
+    private final PermissionEvaluator permissionEvaluator;
 
     @Autowired
     public PromotionServiceImpl(PromotionRepository promotionRepository,
@@ -80,7 +85,9 @@ public class PromotionServiceImpl implements PromotionService {
                                 ProductService productService,
                                 CostProfileService costProfileService,
                                 PricingService pricingService,
-                                PromotionProperties properties) {
+                                PromotionProperties properties,
+                                PermissionEvaluator permissionEvaluator) {
+        this.permissionEvaluator = permissionEvaluator;
         this.promotionRepository = promotionRepository;
         this.workspaceRepository = workspaceRepository;
         this.shopRepository = shopRepository;
@@ -95,7 +102,9 @@ public class PromotionServiceImpl implements PromotionService {
     @Transactional(readOnly = true)
     public List<PromotionResponse> getByWorkspace(UUID workspaceId) {
         featureGateService.requireFeature(workspaceId, FEATURE);
-        List<Promotion> promotions = promotionRepository.findByWorkspaceId(workspaceId);
+        List<Promotion> promotions = promotionRepository.findByWorkspaceId(workspaceId).stream()
+            .filter(this::visible)
+            .toList();
         Catalog catalog = promotions.stream().anyMatch(promo -> !promo.getAppliedShopIds().isEmpty())
             ? catalog(workspaceId, List.of()) : null;
         return promotions.stream()
@@ -109,6 +118,7 @@ public class PromotionServiceImpl implements PromotionService {
         Workspace workspace = workspaceRepository.findById(workspaceId)
             .orElseThrow(() -> new NotFoundException("Workspace not found"));
         List<String> appliedShopIds = request.appliedShopIds() != null ? request.appliedShopIds() : List.of();
+        appliedShopIds.forEach(shopId -> permissionEvaluator.requireShop(parseShop(shopId)));
         for (String shopId : appliedShopIds) {
             try {
                 if (shopRepository.findByIdAndWorkspaceId(UUID.fromString(shopId), workspaceId).isEmpty()) {
@@ -180,11 +190,30 @@ public class PromotionServiceImpl implements PromotionService {
             promotionRepository.findByWorkspaceId(workspaceId));
     }
 
+    private boolean visible(Promotion promotion) {
+        return permissionEvaluator.shopScope()
+            .map(scope -> promotion.getAppliedShopIds().isEmpty() || promotion.getAppliedShopIds().stream()
+                .map(PromotionServiceImpl::parseShop)
+                .anyMatch(scope::contains))
+            .orElse(true);
+    }
+
+    private static UUID parseShop(String value) {
+        try {
+            return value == null ? null : UUID.fromString(value);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
     private Promotion find(UUID workspaceId, UUID promotionId) {
         Promotion promo = promotionRepository.findById(promotionId)
             .orElseThrow(() -> new NotFoundException(NOT_FOUND));
         if (!promo.getWorkspace().getId().equals(workspaceId)) {
             throw new NotFoundException(NOT_FOUND);
+        }
+        if (!visible(promo)) {
+            throw new ForbiddenException(SHOP_DENIED);
         }
         return promo;
     }

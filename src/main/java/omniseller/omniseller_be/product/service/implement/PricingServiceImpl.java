@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.product.service.implement;
 
+import omniseller.omniseller_be.common.service.PermissionEvaluator;
 import omniseller.omniseller_be.product.dto.FeeResolution;
 import omniseller.omniseller_be.product.dto.ProfitBreakdown;
 import omniseller.omniseller_be.product.dto.ProfitInput;
@@ -28,9 +29,12 @@ public class PricingServiceImpl implements PricingService {
     private final ShopService shopService;
     private final FeeScheduleService feeScheduleService;
     private final ProfitCalculator profitCalculator;
+    private final PermissionEvaluator permissionEvaluator;
 
     public PricingServiceImpl(ShopService shopService, FeeScheduleService feeScheduleService,
-                              ProfitCalculator profitCalculator) {
+                              ProfitCalculator profitCalculator,
+                              PermissionEvaluator permissionEvaluator) {
+        this.permissionEvaluator = permissionEvaluator;
         this.shopService = shopService;
         this.feeScheduleService = feeScheduleService;
         this.profitCalculator = profitCalculator;
@@ -38,6 +42,7 @@ public class PricingServiceImpl implements PricingService {
 
     @Override
     public PricingResponse calculate(UUID workspaceId, PricingRequest request) {
+        permissionEvaluator.requireShop(request.shopId());
         ShopPricingProfile shop = shopService.getPricingProfile(workspaceId, request.shopId());
         return compute(request, resolve(shop, request.categoryCode()));
     }

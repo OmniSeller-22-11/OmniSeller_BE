@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.order;
 
+import omniseller.omniseller_be.common.service.PermissionEvaluatorImpl;
 import omniseller.omniseller_be.common.exception.BadRequestException;
 import omniseller.omniseller_be.common.service.FeatureGateService;
 import omniseller.omniseller_be.order.config.ReportProperties;
@@ -48,7 +49,7 @@ class OrderServiceReportTest {
     private final LineProfitService lineProfits = mock(LineProfitService.class);
     private final AdCampaignService ads = mock(AdCampaignService.class);
     private final OrderServiceImpl service = new OrderServiceImpl(headers, lines, shops, featureGate,
-        new ReportBreakdownCalculatorImpl(PROPERTIES), PROPERTIES, lineProfits, ads);
+        new ReportBreakdownCalculatorImpl(PROPERTIES), PROPERTIES, lineProfits, ads, new PermissionEvaluatorImpl());
 
     @Test
     void mapsDailyAndSkuRowsIntoABreakdownForTheDefaultPeriod() {

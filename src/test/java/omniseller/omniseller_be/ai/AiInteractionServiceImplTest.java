@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.ai;
 
+import omniseller.omniseller_be.common.service.PermissionEvaluatorImpl;
 import omniseller.omniseller_be.ai.dto.answer.AiAnswer;
 import omniseller.omniseller_be.ai.dto.answer.AiAnswerPatch;
 import omniseller.omniseller_be.ai.dto.answer.AiAnswerReason;
@@ -87,7 +88,7 @@ class AiInteractionServiceImplTest {
     void setUp() {
         service = new AiInteractionServiceImpl(aiInteractionRepository, membershipRepository, productRepository,
             shopRepository, mapper, featureGateService, contextAssembler, gatewayService,
-            new AiAnswerConverter(AiTestFixtures.OBJECT_MAPPER));
+            new AiAnswerConverter(AiTestFixtures.OBJECT_MAPPER), new PermissionEvaluatorImpl());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.workspace.dto.response;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -11,13 +12,20 @@ public record MembershipResponse(
     String role,
     String status,
     String lastActiveAt,
+    boolean allShops,
     List<ShopAccessInfo> shopAccess,
-    PermissionSet permissions
+    PermissionSet permissions,
+    Instant inviteExpiresAt,
+    String inviteUrl
 ) {
     public record ShopAccessInfo(UUID shopId, String shopName, String channel) {}
 
     public record PermissionSet(
         PermEntry products,
+        PermEntry pricing,
+        PermEntry ads,
+        PermEntry promotions,
+        PermEntry reports,
         PermEntry stores,
         PermEntry aiTasks,
         PermEntry settings

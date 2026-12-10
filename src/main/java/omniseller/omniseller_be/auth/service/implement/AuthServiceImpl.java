@@ -1,5 +1,11 @@
 package omniseller.omniseller_be.auth.service.implement;
 
+import java.util.List;
+import omniseller.omniseller_be.common.exception.ForbiddenException;
+import omniseller.omniseller_be.workspace.dto.response.InvitationResponse;
+import omniseller.omniseller_be.workspace.dto.request.AcceptInvitationRequest;
+import omniseller.omniseller_be.workspace.dto.AcceptedInvitation;
+import omniseller.omniseller_be.workspace.service.WorkspaceService;
 import omniseller.omniseller_be.audit.enums.ActionType;
 import omniseller.omniseller_be.audit.service.AuditService;
 import omniseller.omniseller_be.auth.dto.request.LoginRequest;
@@ -60,6 +66,7 @@ public class AuthServiceImpl implements AuthService {
     private static final String GOOGLE_WORKSPACE_PREFIX = "Cửa hàng của ";
     private static final String GOOGLE_LOGIN_DESCRIPTION = " đăng nhập bằng Google";
     private static final int MAX_NAME_LENGTH = 100;
+    private static final String PENDING_INVITE = "Bạn có lời mời chưa chấp nhận, hãy mở link lời mời để tham gia";
 
     private final UserAccountRepository userAccountRepository;
     private final WorkspaceRepository workspaceRepository;
@@ -74,6 +81,7 @@ public class AuthServiceImpl implements AuthService {
     private final GoogleTokenVerifier googleTokenVerifier;
     private final AuditService auditService;
     private final PlatformAdminService platformAdminService;
+    private final WorkspaceService workspaceService;
 
     public AuthServiceImpl(UserAccountRepository userAccountRepository,
                            WorkspaceRepository workspaceRepository,
@@ -87,7 +95,8 @@ public class AuthServiceImpl implements AuthService {
                            CredentialsAuthProvider credentialsAuthProvider,
                            GoogleTokenVerifier googleTokenVerifier,
                            AuditService auditService,
-                           PlatformAdminService platformAdminService) {
+                           PlatformAdminService platformAdminService,
+                           WorkspaceService workspaceService) {
         this.userAccountRepository = userAccountRepository;
         this.workspaceRepository = workspaceRepository;
         this.membershipRepository = membershipRepository;
@@ -101,6 +110,7 @@ public class AuthServiceImpl implements AuthService {
         this.googleTokenVerifier = googleTokenVerifier;
         this.auditService = auditService;
         this.platformAdminService = platformAdminService;
+        this.workspaceService = workspaceService;
     }
 
     @Override
@@ -180,6 +190,7 @@ public class AuthServiceImpl implements AuthService {
         refreshTokenRepository.delete(existing);
 
         Membership membership = membershipRepository.findByWorkspaceIdAndUserId(workspace.getId(), user.getId())
+            .filter(value -> value.getStatus() == MemberStatus.ACTIVE)
             .orElseThrow(() -> new BadRequestException("Membership not found"));
 
         Subscription subscription = subscriptionRepository.findByWorkspaceId(workspace.getId())
@@ -253,8 +264,52 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private Membership findActiveMembership(UUID userId) {
-        return membershipRepository.findFirstByUserId(userId)
-            .orElseThrow(() -> new BadRequestException("No workspace found for this user"));
+        List<Membership> active = membershipRepository.findByUserIdAndStatus(userId, MemberStatus.ACTIVE);
+        if (!active.isEmpty()) {
+            return active.stream().filter(membership -> membership.getRole() == MemberRole.OWNER).findFirst()
+                .orElse(active.getFirst());
+        }
+        if (!membershipRepository.findByUserIdAndStatus(userId, MemberStatus.INVITED).isEmpty()) {
+            throw new BadRequestException(PENDING_INVITE);
+        }
+        throw new BadRequestException("No workspace found for this user");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public InvitationResponse getInvitation(String token) {
+        return workspaceService.getInvitation(token);
+    }
+
+    @Override
+    @Transactional
+    public AuthWithRefresh acceptInvitation(AcceptInvitationRequest request, UUID currentUserId) {
+        AcceptedInvitation accepted = workspaceService.acceptInvitation(request, currentUserId);
+        return issueTokens(membershipRepository.findByWorkspaceIdAndUserId(accepted.workspaceId(), accepted.userId())
+            .orElseThrow(() -> new BadRequestException("Membership not found")));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WorkspaceInfo> workspaces(UUID userId) {
+        return membershipRepository.findByUserIdAndStatus(userId, MemberStatus.ACTIVE).stream()
+            .map(membership -> {
+                Workspace workspace = membership.getWorkspace();
+                Plan plan = subscriptionRepository.findByWorkspaceId(workspace.getId()).map(Subscription::getPlan)
+                    .orElse(null);
+                return new WorkspaceInfo(workspace.getId(), workspace.getName(), plan == null ? null : plan.getCode(),
+                    plan == null ? null : plan.getName());
+            })
+            .toList();
+    }
+
+    @Override
+    @Transactional
+    public AuthWithRefresh switchWorkspace(UUID userId, UUID workspaceId) {
+        Membership membership = membershipRepository.findByWorkspaceIdAndUserId(workspaceId, userId)
+            .filter(value -> value.getStatus() == MemberStatus.ACTIVE)
+            .orElseThrow(() -> new ForbiddenException("Bạn không thuộc workspace này"));
+        return issueTokens(membership);
     }
 
     private AuthWithRefresh issueTokens(Membership membership) {

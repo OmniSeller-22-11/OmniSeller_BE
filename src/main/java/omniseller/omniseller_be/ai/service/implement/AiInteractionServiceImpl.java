@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.ai.service.implement;
 
+import omniseller.omniseller_be.common.service.PermissionEvaluator;
 import omniseller.omniseller_be.ai.dto.answer.AiAnswer;
 import omniseller.omniseller_be.ai.dto.answer.AiAnswerPatch;
 import omniseller.omniseller_be.ai.dto.answer.AiAnswerReason;
@@ -56,6 +57,7 @@ public class AiInteractionServiceImpl implements AiInteractionService {
     private final AiContextAssembler contextAssembler;
     private final AiGatewayService gatewayService;
     private final AiAnswerConverter answerConverter;
+    private final PermissionEvaluator permissionEvaluator;
 
     public AiInteractionServiceImpl(AiInteractionRepository aiInteractionRepository,
                                     MembershipRepository membershipRepository,
@@ -65,7 +67,9 @@ public class AiInteractionServiceImpl implements AiInteractionService {
                                     FeatureGateService featureGateService,
                                     AiContextAssembler contextAssembler,
                                     AiGatewayService gatewayService,
-                                    AiAnswerConverter answerConverter) {
+                                    AiAnswerConverter answerConverter,
+                                    PermissionEvaluator permissionEvaluator) {
+        this.permissionEvaluator = permissionEvaluator;
         this.aiInteractionRepository = aiInteractionRepository;
         this.membershipRepository = membershipRepository;
         this.productRepository = productRepository;
@@ -87,6 +91,7 @@ public class AiInteractionServiceImpl implements AiInteractionService {
                                        AiStreamListener listener) {
         Membership membership = membershipRepository.findById(membershipId)
             .orElseThrow(() -> new NotFoundException("Membership not found"));
+        permissionEvaluator.requireShop(request.shopId());
         Product product = request.productId() == null ? null
             : productRepository.findByIdAndWorkspaceId(request.productId(), workspaceId)
                 .orElseThrow(() -> new NotFoundException("Product not found"));

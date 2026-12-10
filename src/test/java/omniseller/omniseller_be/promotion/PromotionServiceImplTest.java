@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.promotion;
 
+import omniseller.omniseller_be.common.service.PermissionEvaluatorImpl;
 import omniseller.omniseller_be.ai.eval.AiEvalContextFactory;
 import omniseller.omniseller_be.common.service.FeatureGateService;
 import omniseller.omniseller_be.product.dto.FeeLine;
@@ -70,8 +71,8 @@ class PromotionServiceImplTest {
         when(promotions.findByWorkspaceId(WORKSPACE_ID)).thenReturn(List.of());
         service = new PromotionServiceImpl(promotions, mock(WorkspaceRepository.class), mock(ShopRepository.class),
             mock(FeatureGateService.class), productService, costProfileService,
-            new PricingServiceImpl(shopService, feeScheduleService, new ProfitCalculatorImpl()),
-            AiEvalContextFactory.PROMOTIONS);
+            new PricingServiceImpl(shopService, feeScheduleService, new ProfitCalculatorImpl(), new PermissionEvaluatorImpl()),
+            AiEvalContextFactory.PROMOTIONS, new PermissionEvaluatorImpl());
     }
 
     @Test

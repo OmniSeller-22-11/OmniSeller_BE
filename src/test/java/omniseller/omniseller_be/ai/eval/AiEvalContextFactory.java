@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.ai.eval;
 
+import omniseller.omniseller_be.common.service.PermissionEvaluatorImpl;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import omniseller.omniseller_be.ads.config.AdsProperties;
@@ -127,7 +128,7 @@ public final class AiEvalContextFactory {
             Instant.now())));
         when(feeScheduleService.resolve(any(), any(), any(), any(), any())).thenReturn(fees(spec));
         PricingService pricingService = new PricingServiceImpl(shopService, feeScheduleService,
-            new ProfitCalculatorImpl());
+            new ProfitCalculatorImpl(), new PermissionEvaluatorImpl());
 
         AdCampaignServiceImpl adCampaignService = adCampaignService(spec.path("campaign"), productService,
             costProfileService, pricingService);
@@ -196,7 +197,7 @@ public final class AiEvalContextFactory {
         }
         return new AdCampaignServiceImpl(campaigns, daily, mock(ProductRepository.class), mock(ShopRepository.class),
             mock(WorkspaceRepository.class), mock(FeatureGateService.class), productService, costProfileService,
-            pricingService, ADS);
+            pricingService, ADS, new PermissionEvaluatorImpl());
     }
 
     private static boolean present(JsonNode node) {
@@ -244,7 +245,7 @@ public final class AiEvalContextFactory {
             when(costProfileService.getByWorkspace(WORKSPACE_ID)).thenReturn(profiles);
         }
         return new PromotionServiceImpl(promotions, mock(WorkspaceRepository.class), mock(ShopRepository.class),
-            mock(FeatureGateService.class), productService, costProfileService, pricingService, PROMOTIONS);
+            mock(FeatureGateService.class), productService, costProfileService, pricingService, PROMOTIONS, new PermissionEvaluatorImpl());
     }
 
     private static Promotion promotion(UUID id, Workspace workspace, JsonNode spec, Instant start, String status) {

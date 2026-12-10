@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.product.service.implement;
 
+import omniseller.omniseller_be.common.service.PermissionEvaluator;
 import omniseller.omniseller_be.order.dto.response.ProductOrderLineResponse;
 import omniseller.omniseller_be.order.service.OrderService;
 import omniseller.omniseller_be.product.dto.response.ProductChannelResponse;
@@ -22,9 +23,12 @@ public class ProductInsightServiceImpl implements ProductInsightService {
     private final ProductService productService;
     private final ProductListingRepository listingRepository;
     private final OrderService orderService;
+    private final PermissionEvaluator permissionEvaluator;
 
     public ProductInsightServiceImpl(ProductService productService, ProductListingRepository listingRepository,
-                                     OrderService orderService) {
+                                     OrderService orderService,
+                                     PermissionEvaluator permissionEvaluator) {
+        this.permissionEvaluator = permissionEvaluator;
         this.productService = productService;
         this.listingRepository = listingRepository;
         this.orderService = orderService;
@@ -33,7 +37,8 @@ public class ProductInsightServiceImpl implements ProductInsightService {
     @Override
     public List<ProductChannelResponse> getChannels(UUID workspaceId, UUID productId) {
         productService.getProduct(workspaceId, productId);
-        return listingRepository.findByProductId(productId).stream()
+        return permissionEvaluator.visible(listingRepository.findByProductId(productId),
+                listing -> listing.getShop().getId()).stream()
             .map(listing -> new ProductChannelResponse(
                 listing.getShop().getId(),
                 listing.getShop().getShopName(),
@@ -50,7 +55,7 @@ public class ProductInsightServiceImpl implements ProductInsightService {
     @Override
     public List<ProductOrderLineResponse> getRecentOrders(UUID workspaceId, UUID productId, int limit) {
         productService.getProduct(workspaceId, productId);
-        return orderService.getRecentLinesForProduct(workspaceId, productId,
-            Math.max(1, Math.min(limit, MAX_RECENT_ORDERS)));
+        return permissionEvaluator.visible(orderService.getRecentLinesForProduct(workspaceId, productId,
+            Math.max(1, Math.min(limit, MAX_RECENT_ORDERS))), ProductOrderLineResponse::shopId);
     }
 }

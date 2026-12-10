@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.product;
 
+import omniseller.omniseller_be.common.service.PermissionEvaluatorImpl;
 import omniseller.omniseller_be.product.dto.FeeLine;
 import omniseller.omniseller_be.product.dto.FeeResolution;
 import omniseller.omniseller_be.product.dto.request.PricingRequest;
@@ -33,7 +34,7 @@ class PricingServiceImplTest {
     private final ShopService shopService = mock(ShopService.class);
     private final FeeScheduleService feeScheduleService = mock(FeeScheduleService.class);
     private final PricingServiceImpl pricingService =
-        new PricingServiceImpl(shopService, feeScheduleService, new ProfitCalculatorImpl());
+        new PricingServiceImpl(shopService, feeScheduleService, new ProfitCalculatorImpl(), new PermissionEvaluatorImpl());
 
     @Test
     void changingTheFeeScheduleMovesTheBreakevenAndTargetPrices() {

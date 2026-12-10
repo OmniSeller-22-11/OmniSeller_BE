@@ -33,11 +33,16 @@ public class WorkspaceController {
     }
 
     @PutMapping("/{membershipId}/permissions")
-    public ApiResponse<Void> updatePermissions(@PathVariable UUID workspaceId,
-                                                @PathVariable UUID membershipId,
-                                                @Valid @RequestBody UpdatePermissionRequest request) {
-        workspaceService.updatePermissions(workspaceId, membershipId, request);
-        return ApiResponse.ok(null);
+    public ApiResponse<MembershipResponse> updatePermissions(@PathVariable UUID workspaceId,
+                                                             @PathVariable UUID membershipId,
+                                                             @Valid @RequestBody UpdatePermissionRequest request) {
+        return ApiResponse.ok(workspaceService.updatePermissions(workspaceId, membershipId, request));
+    }
+
+    @PostMapping("/{membershipId}/resend-invite")
+    public ApiResponse<MembershipResponse> resendInvite(@PathVariable UUID workspaceId,
+                                                        @PathVariable UUID membershipId) {
+        return ApiResponse.ok(workspaceService.resendInvite(workspaceId, membershipId));
     }
 
     @DeleteMapping("/{membershipId}")

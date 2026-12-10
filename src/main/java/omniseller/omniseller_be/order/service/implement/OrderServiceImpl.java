@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.order.service.implement;
 
+import omniseller.omniseller_be.common.service.PermissionEvaluator;
 import omniseller.omniseller_be.order.dto.response.OrderHeaderResponse;
 import omniseller.omniseller_be.order.dto.response.DailyBreakdownResponse;
 import omniseller.omniseller_be.order.dto.response.ReportSummaryResponse;
@@ -56,6 +57,7 @@ public class OrderServiceImpl implements OrderService {
     private final ReportProperties reportProperties;
     private final LineProfitService lineProfitService;
     private final AdCampaignService adCampaignService;
+    private final PermissionEvaluator permissionEvaluator;
 
     @Autowired
     public OrderServiceImpl(OrderHeaderRepository orderHeaderRepository,
@@ -65,7 +67,9 @@ public class OrderServiceImpl implements OrderService {
                             ReportBreakdownCalculator reportBreakdownCalculator,
                             ReportProperties reportProperties,
                             LineProfitService lineProfitService,
-                            AdCampaignService adCampaignService) {
+                            AdCampaignService adCampaignService,
+                            PermissionEvaluator permissionEvaluator) {
+        this.permissionEvaluator = permissionEvaluator;
         this.orderHeaderRepository = orderHeaderRepository;
         this.orderLineRepository = orderLineRepository;
         this.shopRepository = shopRepository;
@@ -86,7 +90,9 @@ public class OrderServiceImpl implements OrderService {
         if (period < 1 || period > reportProperties.maxDays()) {
             throw new BadRequestException(INVALID_DAYS.formatted(reportProperties.maxDays()));
         }
-        List<Shop> shops = shopId == null ? shopRepository.findByWorkspaceId(workspaceId)
+        permissionEvaluator.requireShop(shopId);
+        List<Shop> shops = shopId == null
+            ? permissionEvaluator.visible(shopRepository.findByWorkspaceId(workspaceId), Shop::getId)
             : List.of(shopRepository.findByIdAndWorkspaceId(shopId, workspaceId)
                 .orElseThrow(() -> new NotFoundException("Shop not found")));
         ZoneId zone = ZoneId.of(reportProperties.zone());
@@ -130,7 +136,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public Page<OrderHeaderResponse> getOrders(UUID workspaceId, Pageable pageable) {
         featureGateService.requireFeature(workspaceId, "report");
-        List<UUID> shopIds = shopRepository.findByWorkspaceId(workspaceId).stream()
+        List<UUID> shopIds = permissionEvaluator.visible(shopRepository.findByWorkspaceId(workspaceId), Shop::getId).stream()
             .map(s -> s.getId())
             .toList();
         if (shopIds.isEmpty()) {
