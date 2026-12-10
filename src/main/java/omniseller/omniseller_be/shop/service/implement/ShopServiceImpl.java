@@ -102,7 +102,8 @@ public class ShopServiceImpl implements ShopService {
             shop.getExternalShopId(),
             shop.getConnectionStatus().name().toLowerCase(),
             shop.getLastSyncedAt(),
-            shop.getProductCount()
+            shop.getProductCount(),
+            shop.getTokenExpiresAt()
         );
     }
 

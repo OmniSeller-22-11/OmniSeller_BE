@@ -22,11 +22,17 @@ public class AiReminderScheduler {
         this.workspaceRepository = workspaceRepository;
     }
 
-    @Scheduled(fixedDelay = 900000)
+    @Scheduled(fixedDelayString = "${app.radar.scan-interval-ms}", initialDelayString = "${app.radar.scan-interval-ms}")
     public void scanReminders() {
         for (Workspace workspace : workspaceRepository.findAll()) {
-            int count = aiReminderService.scanAndCreateReminders(workspace.getId());
-            log.info("Scanned reminders for workspace {}, created {} new reminders", workspace.getId(), count);
+            try {
+                int count = aiReminderService.scanAndCreateReminders(workspace.getId());
+                if (count > 0) {
+                    log.info("Radar opened {} card(s) for workspace {}", count, workspace.getId());
+                }
+            } catch (RuntimeException e) {
+                log.warn("Radar scan failed for workspace {}: {}", workspace.getId(), e.getMessage());
+            }
         }
     }
 }

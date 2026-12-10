@@ -10,7 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 @Configuration
-@EnableConfigurationProperties(AiProperties.class)
+@EnableConfigurationProperties({AiProperties.class, RadarProperties.class})
 public class AiConfig {
 
     private static final String GUARDRAILS_LOCATION = "ai/guardrails.json";

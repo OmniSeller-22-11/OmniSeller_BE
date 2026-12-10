@@ -88,8 +88,8 @@ class WorkspaceInvitationTest {
         workspace.setName("22.11 Creative");
         when(workspaces.findById(WORKSPACE_ID)).thenReturn(Optional.of(workspace));
         when(shopService.getShops(WORKSPACE_ID)).thenReturn(List.of(
-            new ShopResponse(SHOP_A, "shopee", "Shopee Chính", null, "connected", null, 3),
-            new ShopResponse(SHOP_B, "tiktok_shop", "TikTok", null, "connected", null, 2)));
+            new ShopResponse(SHOP_A, "shopee", "Shopee Chính", null, "connected", null, 3, null),
+            new ShopResponse(SHOP_B, "tiktok_shop", "TikTok", null, "connected", null, 2, null)));
         when(users.findByEmail(anyString())).thenReturn(Optional.empty());
         when(users.save(any())).thenAnswer(invocation -> {
             UserAccount user = invocation.getArgument(0);

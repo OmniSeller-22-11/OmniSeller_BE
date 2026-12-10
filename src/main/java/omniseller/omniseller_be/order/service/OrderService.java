@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.order.service;
 
+import omniseller.omniseller_be.order.dto.response.ProductSalesReport;
 import omniseller.omniseller_be.order.dto.response.OrderHeaderResponse;
 import omniseller.omniseller_be.order.dto.response.DailyBreakdownResponse;
 import omniseller.omniseller_be.order.dto.response.ReportSummaryResponse;
@@ -25,4 +26,6 @@ public interface OrderService {
     List<ProductOrderLineResponse> getRecentLinesForProduct(UUID workspaceId, UUID productId, int limit);
 
     ReportBreakdownResponse getReportBreakdown(UUID workspaceId, Integer days, UUID shopId);
+
+    ProductSalesReport getProductSales(UUID workspaceId, int days);
 }

@@ -1,6 +1,7 @@
 package omniseller.omniseller_be.common.security;
 
 import java.util.Optional;
+import java.util.function.Supplier;
 
 public final class WorkspaceAccessHolder {
 
@@ -19,5 +20,17 @@ public final class WorkspaceAccessHolder {
 
     public static void clear() {
         CURRENT.remove();
+    }
+
+    public static <T> T asSystem(Supplier<T> work) {
+        WorkspaceAccess previous = CURRENT.get();
+        CURRENT.remove();
+        try {
+            return work.get();
+        } finally {
+            if (previous != null) {
+                CURRENT.set(previous);
+            }
+        }
     }
 }

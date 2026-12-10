@@ -1,6 +1,8 @@
 package omniseller.omniseller_be.order.service.implement;
 
 import omniseller.omniseller_be.common.service.PermissionEvaluator;
+import omniseller.omniseller_be.order.dto.response.ProductSales;
+import omniseller.omniseller_be.order.dto.response.ProductSalesReport;
 import omniseller.omniseller_be.order.dto.response.OrderHeaderResponse;
 import omniseller.omniseller_be.order.dto.response.DailyBreakdownResponse;
 import omniseller.omniseller_be.order.dto.response.ReportSummaryResponse;
@@ -39,6 +41,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -123,6 +127,40 @@ public class OrderServiceImpl implements OrderService {
         LineProfits profits = lineProfitService.profits(workspaceId, lines);
         return reportBreakdownCalculator.calculate(new ReportRawData(from, to, period, shopId, shopInfos, daily,
             profits.lines(), profits.missingFeeTypes()));
+    }
+
+    @Override
+    public ProductSalesReport getProductSales(UUID workspaceId, int days) {
+        if (days < 1 || days > reportProperties.maxDays()) {
+            throw new BadRequestException(INVALID_DAYS.formatted(reportProperties.maxDays()));
+        }
+        ZoneId zone = ZoneId.of(reportProperties.zone());
+        LocalDate to = LocalDate.now(zone);
+        LocalDate from = to.minusDays(days - 1L);
+        List<Shop> shops = permissionEvaluator.visible(shopRepository.findByWorkspaceId(workspaceId), Shop::getId);
+        if (shops.isEmpty()) {
+            return new ProductSalesReport(from, to, days, List.of(), List.of());
+        }
+        UUID[] shopIds = shops.stream().map(Shop::getId).toArray(UUID[]::new);
+        List<LineCost> lines = orderLineRepository.aggregateDailyLines(shopIds, from.atStartOfDay(zone).toInstant(),
+                to.plusDays(1).atStartOfDay(zone).toInstant(), reportProperties.zone())
+            .stream()
+            .map(row -> new LineCost(toLocalDate(row[0]), (UUID) row[1], (UUID) row[2], (String) row[3],
+                (String) row[4], nullableNumber(row[5]), nullableNumber(row[6]), number(row[7]), number(row[8]),
+                number(row[9])))
+            .filter(line -> line.productId() != null)
+            .toList();
+        LineProfits profits = lineProfitService.profits(workspaceId, lines);
+        Map<List<UUID>, ProductSales> totals = new LinkedHashMap<>();
+        for (ReportRawData.LineRow line : profits.lines()) {
+            totals.merge(List.of(line.shopId(), line.productId()),
+                new ProductSales(line.shopId(), line.productId(), line.sku(), line.name(), line.units(),
+                    line.revenue(), line.profit()),
+                (left, right) -> new ProductSales(left.shopId(), left.productId(), left.sku(), left.name(),
+                    left.units() + right.units(), left.revenue() + right.revenue(),
+                    left.profit() == null || right.profit() == null ? null : left.profit() + right.profit()));
+        }
+        return new ProductSalesReport(from, to, days, List.copyOf(totals.values()), profits.missingFeeTypes());
     }
 
     private static Long nullableNumber(Object value) {
