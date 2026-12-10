@@ -10,4 +10,6 @@ public interface ListingCheckService {
     ListingCheckResponse evaluate(ListingDraftRequest draft);
 
     ListingCheckResponse check(UUID workspaceId, UUID productId, String channel);
+
+    int titleMax(String channel);
 }

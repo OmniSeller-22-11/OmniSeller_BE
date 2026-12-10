@@ -21,6 +21,7 @@ import omniseller.omniseller_be.product.service.PricingService;
 import omniseller.omniseller_be.product.service.ProductService;
 import omniseller.omniseller_be.product.service.implement.ListingCheckServiceImpl;
 import omniseller.omniseller_be.promotion.service.PromotionService;
+import omniseller.omniseller_be.ai.service.implement.AiFallbackAnswerFactoryImpl;
 import omniseller.omniseller_be.shop.dto.response.ShopPricingProfile;
 import omniseller.omniseller_be.shop.enums.BusinessEntity;
 import omniseller.omniseller_be.shop.enums.Channel;
@@ -116,6 +117,26 @@ class AiContextAssemblerTest {
             .anyMatch(note -> note.contains("5 ngày"));
         assertThat(context.ruleHits()).extracting(hit -> hit.code()).containsExactly("shopee.authenticity_claim");
         assertThat(context.facts()).noneMatch(fact -> fact.key().startsWith("pricing."));
+    }
+
+    @Test
+    void titleLimitFollowsTheShopChannel() {
+        when(productService.getProduct(WORKSPACE_ID, PRODUCT_ID)).thenReturn(product(null));
+        when(orderService.getShopOrderStats(WORKSPACE_ID, SHOP_ID, 30))
+            .thenReturn(new ShopOrderStatsResponse(30, 0, 0, 0, 0, 0));
+        String longTitle = "Áo thun nam cotton ".repeat(8);
+
+        AiContext shopee = assembler.assemble(WORKSPACE_ID, request(null, longTitle));
+        when(shopService.getPricingProfile(WORKSPACE_ID, SHOP_ID)).thenReturn(
+            new ShopPricingProfile(SHOP_ID, Channel.TIKTOK_SHOP, ShopType.NORMAL, BusinessEntity.HOUSEHOLD));
+        AiContext tiktok = assembler.assemble(WORKSPACE_ID, request(null, longTitle));
+
+        assertThat(shopee.fact("text.title_limit").orElseThrow().value()).isEqualByComparingTo("120");
+        assertThat(tiktok.fact("text.title_limit").orElseThrow().value()).isEqualByComparingTo("255");
+        assertThat(new AiFallbackAnswerFactoryImpl(AiTestFixtures.GUARDRAILS).build(shopee).headline())
+            .contains("vượt giới hạn tiêu đề 120");
+        assertThat(new AiFallbackAnswerFactoryImpl(AiTestFixtures.GUARDRAILS).build(tiktok).headline())
+            .doesNotContain("vượt giới hạn tiêu đề");
     }
 
     @Test

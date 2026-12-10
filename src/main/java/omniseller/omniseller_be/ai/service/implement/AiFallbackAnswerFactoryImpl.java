@@ -167,12 +167,15 @@ public class AiFallbackAnswerFactoryImpl implements AiFallbackAnswerFactory {
                 metrics, priceSuggestion(context).map(List::of).orElse(List.of()), List.of());
         }
         Optional<AiFact> length = context.fact(SELECTED_LENGTH);
+        int titleLimit = context.fact(AiContextAssemblerImpl.TITLE_LIMIT)
+            .map(fact -> fact.value().intValue())
+            .orElse(guardrails.titleMaxLength());
         String selected = context.selectedText();
         if (length.isPresent() && selected != null && !selected.contains("\n")
-            && length.get().value().intValue() > guardrails.titleMaxLength()) {
+            && length.get().value().intValue() > titleLimit) {
             return answer("needs_improvement",
                 "Đoạn chọn dài " + VietnameseNumbers.format(length.get().value()) + " ký tự, vượt giới hạn tiêu đề "
-                    + guardrails.titleMaxLength() + " ký tự",
+                    + titleLimit + " ký tự",
                 List.of(new AiAnswerReason("Tiêu đề quá dài dễ bị cắt khi hiển thị trên sàn.", length.get().key())),
                 metrics, List.of(), List.of());
         }

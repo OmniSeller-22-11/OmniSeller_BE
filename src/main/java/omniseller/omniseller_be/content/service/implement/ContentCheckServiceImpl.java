@@ -2,6 +2,7 @@ package omniseller.omniseller_be.content.service.implement;
 
 import omniseller.omniseller_be.common.exception.NotFoundException;
 import omniseller.omniseller_be.common.service.FeatureGateService;
+import omniseller.omniseller_be.common.service.PermissionEvaluator;
 import omniseller.omniseller_be.content.dto.response.ContentCheckResponse;
 import omniseller.omniseller_be.content.entity.ContentCheck;
 import omniseller.omniseller_be.content.entity.RulePack;
@@ -27,22 +28,26 @@ public class ContentCheckServiceImpl implements ContentCheckService {
     private final ProductListingRepository productListingRepository;
     private final RulePackRepository rulePackRepository;
     private final FeatureGateService featureGateService;
+    private final PermissionEvaluator permissionEvaluator;
 
     public ContentCheckServiceImpl(ContentCheckRepository contentCheckRepository,
                                    ProductListingRepository productListingRepository,
                                    RulePackRepository rulePackRepository,
-                                   FeatureGateService featureGateService) {
+                                   FeatureGateService featureGateService,
+                                   PermissionEvaluator permissionEvaluator) {
         this.contentCheckRepository = contentCheckRepository;
         this.productListingRepository = productListingRepository;
         this.rulePackRepository = rulePackRepository;
         this.featureGateService = featureGateService;
+        this.permissionEvaluator = permissionEvaluator;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ContentCheckResponse> getByWorkspace(UUID workspaceId) {
         featureGateService.requireFeature(workspaceId, "content_check");
-        return contentCheckRepository.findByProductListingProductWorkspaceId(workspaceId).stream()
+        return permissionEvaluator.visible(contentCheckRepository.findByProductListingProductWorkspaceId(workspaceId),
+                ContentCheckServiceImpl::shopOf).stream()
             .map(this::toResponse)
             .toList();
     }
@@ -51,8 +56,9 @@ public class ContentCheckServiceImpl implements ContentCheckService {
     @Transactional(readOnly = true)
     public List<ContentCheckResponse> getByProductListing(UUID workspaceId, UUID productListingId) {
         featureGateService.requireFeature(workspaceId, "content_check");
-        return contentCheckRepository.findByProductListingId(productListingId).stream()
-            .filter(check -> check.getProductListing().getProduct().getWorkspace().getId().equals(workspaceId))
+        return permissionEvaluator.visible(contentCheckRepository.findByProductListingId(productListingId).stream()
+                .filter(check -> check.getProductListing().getProduct().getWorkspace().getId().equals(workspaceId))
+                .toList(), ContentCheckServiceImpl::shopOf).stream()
             .map(this::toResponse)
             .toList();
     }
@@ -62,6 +68,7 @@ public class ContentCheckServiceImpl implements ContentCheckService {
         featureGateService.requireFeature(workspaceId, "content_check");
         ProductListing listing = productListingRepository.findByIdAndWorkspaceId(productListingId, workspaceId)
             .orElseThrow(() -> new NotFoundException("Product listing not found"));
+        permissionEvaluator.requireShop(listing.getShop().getId());
 
         RulePack rulePack = rulePackRepository.findAll().stream().findFirst()
             .orElseThrow(() -> new NotFoundException("No rule pack configured"));
@@ -81,6 +88,10 @@ public class ContentCheckServiceImpl implements ContentCheckService {
         check.setCheckedAt(Instant.now());
 
         return toResponse(contentCheckRepository.save(check));
+    }
+
+    private static UUID shopOf(ContentCheck check) {
+        return check.getProductListing().getShop().getId();
     }
 
     private ContentCheckResponse toResponse(ContentCheck c) {

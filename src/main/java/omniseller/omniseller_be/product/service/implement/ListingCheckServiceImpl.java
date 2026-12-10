@@ -83,6 +83,11 @@ public class ListingCheckServiceImpl implements ListingCheckService {
             product.tags(), product.images(), channel));
     }
 
+    @Override
+    public int titleMax(String channel) {
+        return rules.limits(rules.channelOrDefault(channel)).titleMax();
+    }
+
     private ListingCriterion criterion(String code, List<ListingIssue> issues) {
         int penalty = issues.stream().mapToInt(issue -> PENALTY.getOrDefault(issue.severity(), 0)).sum();
         String status = issues.stream().anyMatch(issue -> !INFO.equals(issue.severity())) ? "fail"

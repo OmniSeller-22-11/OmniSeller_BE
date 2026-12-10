@@ -90,6 +90,7 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
     static final String LISTING_SCORE = "listing.score_total";
     static final String LISTING_TITLE_LENGTH = "listing.title_length";
     static final String LISTING_TITLE_MAX = "listing.title_max";
+    static final String TITLE_LIMIT = "text.title_limit";
     private static final String PERCENT_MODE = "percent";
     private static final String GOOD_IMPACT = "good";
     private static final String UNITS_SKU = "SKU";
@@ -248,8 +249,8 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
         String selected = request.selectedText();
         builder.fact("text.selected_length", "Độ dài đoạn bôi đen", BigDecimal.valueOf(selected.length()), CHARACTERS,
             SOURCE_TEXT);
-        builder.fact("text.title_limit", "Giới hạn độ dài tiêu đề", BigDecimal.valueOf(guardrails.titleMaxLength()),
-            CHARACTERS, SOURCE_RULES);
+        builder.fact(TITLE_LIMIT, "Giới hạn độ dài tiêu đề", BigDecimal.valueOf(titleLimit(shop)), CHARACTERS,
+            SOURCE_RULES);
         List<ContentRuleHit> hits = contentRuleScanner.scan(selected, shop == null ? null : shop.channel().toJson());
         List<AiRuleHit> ruleHits = hits.stream()
             .map(hit -> new AiRuleHit(hit.code(), hit.matched(), hit.severity(), hit.scope(), hit.source(),
@@ -269,6 +270,11 @@ public class AiContextAssemblerImpl implements AiContextAssembler {
             List.copyOf(builder.patchFields),
             builder.ceiling.toJson(),
             List.copyOf(builder.notes));
+    }
+
+    private int titleLimit(ShopPricingProfile shop) {
+        int channelLimit = shop == null ? 0 : listingCheckService.titleMax(shop.channel().toJson());
+        return channelLimit > 0 ? channelLimit : guardrails.titleMaxLength();
     }
 
     private AiTemplate resolveTemplate(String value) {
