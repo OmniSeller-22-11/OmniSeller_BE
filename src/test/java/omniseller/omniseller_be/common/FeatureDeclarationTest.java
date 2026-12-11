@@ -27,7 +27,7 @@ class FeatureDeclarationTest {
         "product", "content_check", "pricing", "report", "ads", "promotion", "workspace", "ai");
     private static final Set<String> EXEMPT_CONTROLLERS = Set.of(
         "AuthController", "BillingController", "FeeScheduleAdminController", "OnboardingController",
-        "SiteController");
+        "SiteController", "UsageController");
 
     @Test
     void everyEndpointDeclaresAFeatureOrAnExplicitExemption() throws Exception {

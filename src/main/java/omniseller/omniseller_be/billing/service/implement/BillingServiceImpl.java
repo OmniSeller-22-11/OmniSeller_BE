@@ -7,6 +7,7 @@ import omniseller.omniseller_be.billing.dto.payos.PaymentLink;
 import omniseller.omniseller_be.billing.dto.payos.PaymentLinkRequest;
 import omniseller.omniseller_be.billing.dto.payos.PaymentLinkState;
 import omniseller.omniseller_be.billing.dto.request.CheckoutRequest;
+import omniseller.omniseller_be.billing.dto.response.AiUsageResponse;
 import omniseller.omniseller_be.billing.dto.response.CheckoutResponse;
 import omniseller.omniseller_be.billing.dto.response.PaymentOrderResponse;
 import omniseller.omniseller_be.billing.dto.response.PlanQuote;
@@ -115,6 +116,13 @@ public class BillingServiceImpl implements BillingService {
     @Transactional(readOnly = true)
     public SubscriptionResponse getCurrentSubscription(UUID workspaceId) {
         return toSubscriptionResponse(subscription(workspaceId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AiUsageResponse getAiUsage(UUID workspaceId) {
+        SubscriptionResponse current = getCurrentSubscription(workspaceId);
+        return new AiUsageResponse(current.aiUsedCount(), current.aiQuotaMonthly(), current.aiQuotaResetDate());
     }
 
     @Override

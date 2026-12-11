@@ -34,7 +34,7 @@ class FeatureGateCoverageTest {
         Map.entry("members", "workspace"),
         Map.entry("audit-log", "workspace"),
         Map.entry("ai", "ai"));
-    private static final Set<String> OPEN = Set.of("subscription", "billing", "onboarding");
+    private static final Set<String> OPEN = Set.of("subscription", "billing", "onboarding", "usage");
 
     @Test
     void everyWorkspaceRouteDeclaresItsFeatureOrIsExplicitlyOpen() throws Exception {

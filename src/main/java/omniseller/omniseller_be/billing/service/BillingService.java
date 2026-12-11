@@ -2,6 +2,7 @@ package omniseller.omniseller_be.billing.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import omniseller.omniseller_be.billing.dto.request.CheckoutRequest;
+import omniseller.omniseller_be.billing.dto.response.AiUsageResponse;
 import omniseller.omniseller_be.billing.dto.response.CheckoutResponse;
 import omniseller.omniseller_be.billing.dto.response.PaymentOrderResponse;
 import omniseller.omniseller_be.billing.dto.response.PlanQuote;
@@ -16,6 +17,8 @@ public interface BillingService {
     List<PlanResponse> getAllPlans();
 
     SubscriptionResponse getCurrentSubscription(UUID workspaceId);
+
+    AiUsageResponse getAiUsage(UUID workspaceId);
 
     SubscriptionResponse changeTrialPlan(UUID workspaceId, int planId);
 

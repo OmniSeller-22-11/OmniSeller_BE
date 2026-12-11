@@ -61,6 +61,7 @@ class WorkspaceAuthorizationFilterTest {
         grants.add(permission(PermissionModule.PRODUCT, true, true));
         grants.add(permission(PermissionModule.PRICE, true, false));
         grants.add(permission(PermissionModule.SHOP, true, false));
+        grants.add(permission(PermissionModule.TASK_AI, true, true));
         when(permissions.findByMembershipId(MEMBERSHIP_ID)).thenReturn(grants);
         when(shops.findByMembershipId(MEMBERSHIP_ID)).thenReturn(List.of(new MembershipShop(MEMBERSHIP_ID, SHOP_A)));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
@@ -85,6 +86,12 @@ class WorkspaceAuthorizationFilterTest {
             .isEqualTo(200);
         assertThat(run("PUT", "/api/workspaces/" + WORKSPACE_ID + "/products/" + UUID.randomUUID(), null).getStatus())
             .isEqualTo(200);
+    }
+
+    @Test
+    void staffWhoAskAiSeeTheirQuotaButNotTheBillingDetails() throws Exception {
+        assertThat(run("GET", "/api/workspaces/" + WORKSPACE_ID + "/usage/ai", null).getStatus()).isEqualTo(200);
+        assertThat(run("GET", "/api/workspaces/" + WORKSPACE_ID + "/subscription", null).getStatus()).isEqualTo(403);
     }
 
     @Test
