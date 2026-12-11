@@ -12,6 +12,7 @@ import omniseller.omniseller_be.shop.repository.ShopRepository;
 import omniseller.omniseller_be.shop.repository.SyncImportFileRepository;
 import omniseller.omniseller_be.shop.repository.SyncJobRepository;
 import omniseller.omniseller_be.shop.service.SyncJobStateService;
+import omniseller.omniseller_be.common.event.SyncJobFailedEvent;
 import omniseller.omniseller_be.common.event.WorkspaceDataChangedEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -127,6 +128,13 @@ public class SyncJobStateServiceImpl implements SyncJobStateService {
             shopRepository.findById(job.shopId()).ifPresent(shop -> shop.setConnectionStatus(shopStatus));
         }
         importFileRepository.deleteByJobId(job.jobId());
+        if (shopStatus != null || job.source() == SyncSource.FILE) {
+            eventPublisher.publishEvent(new SyncJobFailedEvent(job.workspaceId(), job.shopId(), job.jobId(),
+                job.source().toJson(), job.jobType().toJson(), message));
+        }
+        if (shopStatus != null) {
+            eventPublisher.publishEvent(new WorkspaceDataChangedEvent(job.workspaceId(), job.shopId()));
+        }
     }
 
     private SyncJobDescriptor describe(SyncJob job) {

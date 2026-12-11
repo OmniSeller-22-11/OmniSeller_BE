@@ -8,8 +8,16 @@ import java.util.List;
 public record SyncProperties(
     Worker worker,
     Retry retry,
-    FileImport fileImport
+    FileImport fileImport,
+    Alert alert
 ) {
+
+    public record Alert(
+        boolean enabled,
+        int cooldownHours,
+        String frontendUrl
+    ) {
+    }
 
     public record Worker(
         boolean enabled,

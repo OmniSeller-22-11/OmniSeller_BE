@@ -21,7 +21,8 @@ public final class SyncTestFixtures {
             new SyncProperties.Worker(true, 5_000, 60_000, 5, 15, 20),
             new SyncProperties.Retry(List.of(1, 5, 15)),
             new SyncProperties.FileImport(20_971_520L, maxUncompressedBytes, maxRows, chunkSize, 200,
-                "Asia/Ho_Chi_Minh", "classpath:sync/import-columns.json", List.of("csv", "xlsx"))
+                "Asia/Ho_Chi_Minh", "classpath:sync/import-columns.json", List.of("csv", "xlsx")),
+            new SyncProperties.Alert(true, 24, "http://localhost:3000")
         );
     }
 

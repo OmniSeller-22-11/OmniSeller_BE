@@ -54,6 +54,9 @@ public class Shop {
     @Column(name = "last_synced_at")
     private Instant lastSyncedAt;
 
+    @Column(name = "sync_alerted_at")
+    private Instant syncAlertedAt;
+
     @Column(name = "product_count", nullable = false)
     private Integer productCount;
 

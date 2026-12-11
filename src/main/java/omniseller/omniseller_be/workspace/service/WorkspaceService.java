@@ -14,6 +14,8 @@ public interface WorkspaceService {
 
     List<MembershipResponse> getMembers(UUID workspaceId);
 
+    List<String> ownerEmails(UUID workspaceId);
+
     MembershipResponse inviteMember(UUID workspaceId, InviteMemberRequest request);
 
     MembershipResponse resendInvite(UUID workspaceId, UUID membershipId);

@@ -1,0 +1,22 @@
+{
+  "subject": "Gian hàng {{shop}} chưa cập nhật được dữ liệu",
+  "html": "<p>Chào bạn,</p><p>Lần {{job}} gần nhất của gian hàng <strong>{{shop}}</strong> ({{channel}}) lúc {{time}} không thành công.</p><p>Lý do: {{message}}</p><p>Trong lúc chờ, số lãi và việc nên làm của gian hàng này có thể đang dùng dữ liệu cũ. Mở trang Gian hàng để kết nối lại hoặc nhập file xuất từ Seller Center.</p><p><a href=\"{{link}}\">Mở trang Gian hàng</a></p><p>22.11 Creative</p>",
+  "text": "Lần {{job}} gần nhất của gian hàng {{shop}} ({{channel}}) lúc {{time}} không thành công.\nLý do: {{message}}\nSố lãi và việc nên làm của gian hàng này có thể đang dùng dữ liệu cũ. Mở trang Gian hàng để kết nối lại hoặc nhập file: {{link}}",
+  "jobs": {
+    "product": "đồng bộ sản phẩm",
+    "order": "đồng bộ đơn hàng",
+    "ads": "đồng bộ quảng cáo",
+    "full": "đồng bộ"
+  },
+  "fileJobs": {
+    "product": "nhập file sản phẩm",
+    "order": "nhập file đơn hàng",
+    "ads": "nhập file quảng cáo",
+    "full": "nhập file"
+  },
+  "channels": {
+    "shopee": "Shopee",
+    "tiktok_shop": "TikTok Shop",
+    "website": "Website"
+  }
+}

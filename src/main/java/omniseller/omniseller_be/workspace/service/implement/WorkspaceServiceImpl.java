@@ -144,6 +144,17 @@ public class WorkspaceServiceImpl implements WorkspaceService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<String> ownerEmails(UUID workspaceId) {
+        return membershipRepository.findByWorkspaceId(workspaceId).stream()
+            .filter(membership -> membership.getRole() == MemberRole.OWNER)
+            .filter(membership -> membership.getStatus() == MemberStatus.ACTIVE)
+            .map(membership -> membership.getUser().getEmail())
+            .filter(email -> email != null && !email.isBlank())
+            .toList();
+    }
+
+    @Override
     public MembershipResponse inviteMember(UUID workspaceId, InviteMemberRequest request) {
         requireOwner();
         if (request.role() == MemberRole.OWNER) {

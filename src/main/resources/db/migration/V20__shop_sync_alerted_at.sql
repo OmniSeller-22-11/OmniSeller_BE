@@ -1,0 +1,1 @@
+ALTER TABLE shop ADD COLUMN sync_alerted_at TIMESTAMPTZ;
