@@ -3,6 +3,7 @@ package omniseller.omniseller_be.ai.controller;
 import omniseller.omniseller_be.ai.dto.response.AiInteractionResponse;
 import omniseller.omniseller_be.ai.dto.response.AiReminderResponse;
 import omniseller.omniseller_be.ai.service.AiReminderService;
+import omniseller.omniseller_be.ai.service.RadarRefreshService;
 import omniseller.omniseller_be.ai.service.ReminderAnswerService;
 import omniseller.omniseller_be.common.dto.ApiResponse;
 import omniseller.omniseller_be.common.security.CurrentUser;
@@ -27,15 +28,18 @@ public class AiReminderController {
     private final AiReminderService aiReminderService;
     private final HealthReportService healthReportService;
     private final ReminderAnswerService reminderAnswerService;
+    private final RadarRefreshService radarRefreshService;
     private final MembershipRepository membershipRepository;
 
     public AiReminderController(AiReminderService aiReminderService,
                                 HealthReportService healthReportService,
                                 ReminderAnswerService reminderAnswerService,
+                                RadarRefreshService radarRefreshService,
                                 MembershipRepository membershipRepository) {
         this.aiReminderService = aiReminderService;
         this.healthReportService = healthReportService;
         this.reminderAnswerService = reminderAnswerService;
+        this.radarRefreshService = radarRefreshService;
         this.membershipRepository = membershipRepository;
     }
 
@@ -58,6 +62,7 @@ public class AiReminderController {
     @PostMapping("/api/workspaces/{workspaceId}/ai/reminders/scan")
     public ApiResponse<List<AiReminderResponse>> scan(@PathVariable UUID workspaceId) {
         aiReminderService.scanAndCreateReminders(workspaceId);
+        radarRefreshService.prepareLater(workspaceId);
         return ApiResponse.ok(aiReminderService.getActiveReminders(workspaceId));
     }
 

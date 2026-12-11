@@ -12,6 +12,8 @@ import omniseller.omniseller_be.shop.repository.ShopRepository;
 import omniseller.omniseller_be.shop.repository.SyncImportFileRepository;
 import omniseller.omniseller_be.shop.repository.SyncJobRepository;
 import omniseller.omniseller_be.shop.service.SyncJobStateService;
+import omniseller.omniseller_be.common.event.WorkspaceDataChangedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,14 +34,17 @@ public class SyncJobStateServiceImpl implements SyncJobStateService {
     private final SyncJobRepository syncJobRepository;
     private final SyncImportFileRepository importFileRepository;
     private final ShopRepository shopRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     public SyncJobStateServiceImpl(SyncJobRepository syncJobRepository,
                                    SyncImportFileRepository importFileRepository,
-                                   ShopRepository shopRepository) {
+                                   ShopRepository shopRepository,
+                                   ApplicationEventPublisher eventPublisher) {
         this.syncJobRepository = syncJobRepository;
         this.importFileRepository = importFileRepository;
         this.shopRepository = shopRepository;
+        this.eventPublisher = eventPublisher;
         this.clock = Clock.systemUTC();
     }
 
@@ -92,6 +97,7 @@ public class SyncJobStateServiceImpl implements SyncJobStateService {
             }
         });
         importFileRepository.deleteByJobId(job.jobId());
+        eventPublisher.publishEvent(new WorkspaceDataChangedEvent(job.workspaceId(), job.shopId()));
     }
 
     @Override
