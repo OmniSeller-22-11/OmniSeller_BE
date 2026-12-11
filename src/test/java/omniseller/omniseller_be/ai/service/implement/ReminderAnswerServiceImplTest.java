@@ -16,6 +16,7 @@ import omniseller.omniseller_be.ai.enums.ReminderType;
 import omniseller.omniseller_be.ai.radar.RadarFixtures;
 import omniseller.omniseller_be.ai.repository.AiReminderRepository;
 import omniseller.omniseller_be.ai.service.AiContextAssembler;
+import omniseller.omniseller_be.ai.service.AiCostService;
 import omniseller.omniseller_be.ai.service.AiGatewayService;
 import omniseller.omniseller_be.ai.service.AiInteractionService;
 import omniseller.omniseller_be.common.exception.ForbiddenException;
@@ -81,6 +82,8 @@ class ReminderAnswerServiceImplTest {
     private AiInteractionService interactions;
     @Mock
     private FeatureGateService featureGate;
+    @Mock
+    private AiCostService costs;
 
     private final List<Boolean> scopedDuringAssembly = new ArrayList<>();
 
@@ -154,6 +157,7 @@ class ReminderAnswerServiceImplTest {
         assertEquals(2, service(prepare(true, 5, 2)).prepare(WORKSPACE_ID));
 
         verify(gateway, times(2)).answer(any(), eq(null));
+        verify(costs, times(2)).recordBackground(eq(WORKSPACE_ID), eq("prepare"), any());
         verify(repository).markPrepared(first.getId(), TTL_END);
         verify(repository).markPrepared(second.getId(), TTL_END);
         verify(repository).markPrepared(third.getId(), null);
@@ -261,7 +265,7 @@ class ReminderAnswerServiceImplTest {
         AiProperties ai = AiTestFixtures.properties("openai", "key", "http://localhost", false, null);
         return new ReminderAnswerServiceImpl(repository, assembler, gateway, interactions, featureGate,
             new PermissionEvaluatorImpl(), AiConfig.loadReminderPrompts(AiTestFixtures.OBJECT_MAPPER), properties, ai,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            costs, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static RadarProperties.Prepare prepare(boolean enabled, int maxCards, int maxGenerations) {

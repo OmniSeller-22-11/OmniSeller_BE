@@ -10,11 +10,12 @@ import java.io.IOException;
 import java.io.InputStream;
 
 @Configuration
-@EnableConfigurationProperties({AiProperties.class, RadarProperties.class})
+@EnableConfigurationProperties({AiProperties.class, RadarProperties.class, AiBudgetProperties.class})
 public class AiConfig {
 
     private static final String GUARDRAILS_LOCATION = "ai/guardrails.json";
     private static final String REMINDER_PROMPTS_LOCATION = "ai/reminder-prompts.json";
+    private static final String BUDGET_EMAIL_LOCATION = "ai/budget-alert-email.json";
 
     @Bean
     public AiGuardrails aiGuardrails(ObjectMapper objectMapper) {
@@ -24,6 +25,15 @@ public class AiConfig {
     @Bean
     public ReminderPrompts reminderPrompts(ObjectMapper objectMapper) {
         return loadReminderPrompts(objectMapper);
+    }
+
+    @Bean
+    public AiBudgetEmailTemplate aiBudgetEmailTemplate(ObjectMapper objectMapper) {
+        return loadBudgetEmail(objectMapper);
+    }
+
+    public static AiBudgetEmailTemplate loadBudgetEmail(ObjectMapper objectMapper) {
+        return load(objectMapper, BUDGET_EMAIL_LOCATION, AiBudgetEmailTemplate.class);
     }
 
     public static AiGuardrails loadGuardrails(ObjectMapper objectMapper) {

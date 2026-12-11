@@ -11,6 +11,7 @@ import omniseller.omniseller_be.ai.entity.AiReminder;
 import omniseller.omniseller_be.ai.enums.ReminderStatus;
 import omniseller.omniseller_be.ai.repository.AiReminderRepository;
 import omniseller.omniseller_be.ai.service.AiContextAssembler;
+import omniseller.omniseller_be.ai.service.AiCostService;
 import omniseller.omniseller_be.ai.service.AiGatewayService;
 import omniseller.omniseller_be.ai.service.AiInteractionService;
 import omniseller.omniseller_be.ai.service.ReminderAnswerService;
@@ -39,6 +40,7 @@ public class ReminderAnswerServiceImpl implements ReminderAnswerService {
     private static final String CAMPAIGN_PREFIX = "campaign:";
     private static final String PROMOTION_PREFIX = "promotion:";
     private static final int LABEL_LIMIT = 200;
+    private static final String PREPARE_PURPOSE = "prepare";
 
     private final AiReminderRepository reminderRepository;
     private final AiContextAssembler contextAssembler;
@@ -49,6 +51,7 @@ public class ReminderAnswerServiceImpl implements ReminderAnswerService {
     private final ReminderPrompts prompts;
     private final RadarProperties radarProperties;
     private final AiProperties aiProperties;
+    private final AiCostService aiCostService;
     private final Clock clock;
 
     @Autowired
@@ -60,9 +63,10 @@ public class ReminderAnswerServiceImpl implements ReminderAnswerService {
                                      PermissionEvaluator permissionEvaluator,
                                      ReminderPrompts prompts,
                                      RadarProperties radarProperties,
-                                     AiProperties aiProperties) {
+                                     AiProperties aiProperties,
+                                     AiCostService aiCostService) {
         this(reminderRepository, contextAssembler, gatewayService, interactionService, featureGateService,
-            permissionEvaluator, prompts, radarProperties, aiProperties, Clock.systemUTC());
+            permissionEvaluator, prompts, radarProperties, aiProperties, aiCostService, Clock.systemUTC());
     }
 
     ReminderAnswerServiceImpl(AiReminderRepository reminderRepository,
@@ -74,6 +78,7 @@ public class ReminderAnswerServiceImpl implements ReminderAnswerService {
                               ReminderPrompts prompts,
                               RadarProperties radarProperties,
                               AiProperties aiProperties,
+                              AiCostService aiCostService,
                               Clock clock) {
         this.reminderRepository = reminderRepository;
         this.contextAssembler = contextAssembler;
@@ -84,6 +89,7 @@ public class ReminderAnswerServiceImpl implements ReminderAnswerService {
         this.prompts = prompts;
         this.radarProperties = radarProperties;
         this.aiProperties = aiProperties;
+        this.aiCostService = aiCostService;
         this.clock = clock;
     }
 
@@ -116,6 +122,7 @@ public class ReminderAnswerServiceImpl implements ReminderAnswerService {
                 }
                 generated++;
                 AiGatewayResult result = gatewayService.answer(context, null);
+                aiCostService.recordBackground(workspaceId, PREPARE_PURPOSE, result);
                 if (result.fallback()) {
                     clear(card);
                 } else {

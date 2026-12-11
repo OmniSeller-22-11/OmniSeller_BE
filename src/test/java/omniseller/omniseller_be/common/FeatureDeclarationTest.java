@@ -26,7 +26,7 @@ class FeatureDeclarationTest {
     private static final Set<String> KNOWN_FEATURES = Set.of(
         "product", "content_check", "pricing", "report", "ads", "promotion", "workspace", "ai");
     private static final Set<String> EXEMPT_CONTROLLERS = Set.of(
-        "AuthController", "BillingController", "FeeScheduleAdminController", "OnboardingController",
+        "AiCostAdminController", "AuthController", "BillingController", "FeeScheduleAdminController", "OnboardingController",
         "SiteController", "UsageController");
 
     @Test
