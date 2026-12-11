@@ -1,6 +1,7 @@
 package omniseller.omniseller_be.auth.service.implement;
 
 import java.util.List;
+import java.util.Locale;
 import omniseller.omniseller_be.common.exception.ForbiddenException;
 import omniseller.omniseller_be.workspace.dto.response.InvitationResponse;
 import omniseller.omniseller_be.workspace.dto.request.AcceptInvitationRequest;
@@ -38,6 +39,7 @@ import omniseller.omniseller_be.workspace.entity.Permission;
 import omniseller.omniseller_be.workspace.entity.Workspace;
 import omniseller.omniseller_be.workspace.enums.MemberRole;
 import omniseller.omniseller_be.workspace.enums.MemberStatus;
+import omniseller.omniseller_be.workspace.enums.OnboardingStep;
 import omniseller.omniseller_be.workspace.enums.PermissionModule;
 import omniseller.omniseller_be.workspace.repository.MembershipRepository;
 import omniseller.omniseller_be.workspace.repository.PermissionRepository;
@@ -216,6 +218,7 @@ public class AuthServiceImpl implements AuthService {
         Workspace workspace = new Workspace();
         workspace.setName(workspaceName);
         workspace.setCreatedAt(Instant.now());
+        workspace.setOnboardingStep(OnboardingStep.PLAN);
         workspace = workspaceRepository.save(workspace);
 
         Membership membership = new Membership();
@@ -281,7 +284,8 @@ public class AuthServiceImpl implements AuthService {
                 Plan plan = subscriptionRepository.findByWorkspaceId(workspace.getId()).map(Subscription::getPlan)
                     .orElse(null);
                 return new WorkspaceInfo(workspace.getId(), workspace.getName(), plan == null ? null : plan.getCode(),
-                    plan == null ? null : plan.getName());
+                    plan == null ? null : plan.getName(), membership.getRole().name().toLowerCase(Locale.ROOT),
+                    onboardingStep(workspace));
             })
             .toList();
     }
@@ -339,10 +343,15 @@ public class AuthServiceImpl implements AuthService {
 
         String planCode = plan != null ? plan.getCode() : null;
         String planName = plan != null ? plan.getName() : null;
-        WorkspaceInfo workspaceInfo = new WorkspaceInfo(workspace.getId(), workspace.getName(), planCode, planName);
+        WorkspaceInfo workspaceInfo = new WorkspaceInfo(workspace.getId(), workspace.getName(), planCode, planName,
+            role, onboardingStep(workspace));
 
         AuthResponse response = new AuthResponse(accessToken, userInfo, workspaceInfo);
         return new AuthWithRefresh(response, rawRefreshToken);
+    }
+
+    private static String onboardingStep(Workspace workspace) {
+        return (workspace.getOnboardingStep() == null ? OnboardingStep.DONE : workspace.getOnboardingStep()).toJson();
     }
 
     private static String displayNameOf(GoogleIdentity identity) {

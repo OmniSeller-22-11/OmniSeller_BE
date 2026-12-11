@@ -264,7 +264,7 @@ public class WorkspaceAuthorizationFilter extends OncePerRequestFilter {
             case "ad-campaigns" -> PermissionModule.ADS;
             case "promotions" -> PermissionModule.PROMOTION;
             case "orders" -> PermissionModule.REPORT;
-            case "members", "subscription", "audit-log", "billing" -> PermissionModule.SETTINGS;
+            case "members", "subscription", "audit-log", "billing", "onboarding" -> PermissionModule.SETTINGS;
             default -> PermissionModule.PRODUCT;
         };
     }
