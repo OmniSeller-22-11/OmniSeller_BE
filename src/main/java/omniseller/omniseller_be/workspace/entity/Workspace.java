@@ -1,5 +1,6 @@
 package omniseller.omniseller_be.workspace.entity;
 
+import omniseller.omniseller_be.workspace.enums.OnboardingStep;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -26,4 +27,7 @@ public class Workspace {
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+
+    @Column(name = "onboarding_step", length = 12)
+    private OnboardingStep onboardingStep;
 }

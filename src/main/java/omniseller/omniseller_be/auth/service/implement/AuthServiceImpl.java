@@ -1,5 +1,12 @@
 package omniseller.omniseller_be.auth.service.implement;
 
+import java.util.List;
+import java.util.Locale;
+import omniseller.omniseller_be.common.exception.ForbiddenException;
+import omniseller.omniseller_be.workspace.dto.response.InvitationResponse;
+import omniseller.omniseller_be.workspace.dto.request.AcceptInvitationRequest;
+import omniseller.omniseller_be.workspace.dto.AcceptedInvitation;
+import omniseller.omniseller_be.workspace.service.WorkspaceService;
 import omniseller.omniseller_be.audit.enums.ActionType;
 import omniseller.omniseller_be.audit.service.AuditService;
 import omniseller.omniseller_be.auth.dto.request.LoginRequest;
@@ -18,9 +25,7 @@ import omniseller.omniseller_be.auth.repository.UserAccountRepository;
 import omniseller.omniseller_be.auth.service.AuthService;
 import omniseller.omniseller_be.billing.entity.Plan;
 import omniseller.omniseller_be.billing.entity.Subscription;
-import omniseller.omniseller_be.billing.enums.BillingCycle;
-import omniseller.omniseller_be.billing.enums.SubscriptionStatus;
-import omniseller.omniseller_be.billing.repository.PlanRepository;
+import omniseller.omniseller_be.billing.service.SubscriptionLifecycleService;
 import omniseller.omniseller_be.billing.repository.SubscriptionRepository;
 import omniseller.omniseller_be.common.exception.BadRequestException;
 import omniseller.omniseller_be.common.exception.ConflictException;
@@ -34,6 +39,7 @@ import omniseller.omniseller_be.workspace.entity.Permission;
 import omniseller.omniseller_be.workspace.entity.Workspace;
 import omniseller.omniseller_be.workspace.enums.MemberRole;
 import omniseller.omniseller_be.workspace.enums.MemberStatus;
+import omniseller.omniseller_be.workspace.enums.OnboardingStep;
 import omniseller.omniseller_be.workspace.enums.PermissionModule;
 import omniseller.omniseller_be.workspace.repository.MembershipRepository;
 import omniseller.omniseller_be.workspace.repository.PermissionRepository;
@@ -46,7 +52,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Map;
@@ -56,16 +61,16 @@ import java.util.UUID;
 @Service
 public class AuthServiceImpl implements AuthService {
 
-    private static final String DEFAULT_PLAN_CODE = "standard";
     private static final String GOOGLE_WORKSPACE_PREFIX = "Cửa hàng của ";
     private static final String GOOGLE_LOGIN_DESCRIPTION = " đăng nhập bằng Google";
     private static final int MAX_NAME_LENGTH = 100;
+    private static final String PENDING_INVITE = "Bạn có lời mời chưa chấp nhận, hãy mở link lời mời để tham gia";
 
     private final UserAccountRepository userAccountRepository;
     private final WorkspaceRepository workspaceRepository;
     private final MembershipRepository membershipRepository;
     private final PermissionRepository permissionRepository;
-    private final PlanRepository planRepository;
+    private final SubscriptionLifecycleService lifecycleService;
     private final SubscriptionRepository subscriptionRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
@@ -74,12 +79,13 @@ public class AuthServiceImpl implements AuthService {
     private final GoogleTokenVerifier googleTokenVerifier;
     private final AuditService auditService;
     private final PlatformAdminService platformAdminService;
+    private final WorkspaceService workspaceService;
 
     public AuthServiceImpl(UserAccountRepository userAccountRepository,
                            WorkspaceRepository workspaceRepository,
                            MembershipRepository membershipRepository,
                            PermissionRepository permissionRepository,
-                           PlanRepository planRepository,
+                           SubscriptionLifecycleService lifecycleService,
                            SubscriptionRepository subscriptionRepository,
                            RefreshTokenRepository refreshTokenRepository,
                            PasswordEncoder passwordEncoder,
@@ -87,12 +93,13 @@ public class AuthServiceImpl implements AuthService {
                            CredentialsAuthProvider credentialsAuthProvider,
                            GoogleTokenVerifier googleTokenVerifier,
                            AuditService auditService,
-                           PlatformAdminService platformAdminService) {
+                           PlatformAdminService platformAdminService,
+                           WorkspaceService workspaceService) {
         this.userAccountRepository = userAccountRepository;
         this.workspaceRepository = workspaceRepository;
         this.membershipRepository = membershipRepository;
         this.permissionRepository = permissionRepository;
-        this.planRepository = planRepository;
+        this.lifecycleService = lifecycleService;
         this.subscriptionRepository = subscriptionRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
@@ -101,6 +108,7 @@ public class AuthServiceImpl implements AuthService {
         this.googleTokenVerifier = googleTokenVerifier;
         this.auditService = auditService;
         this.platformAdminService = platformAdminService;
+        this.workspaceService = workspaceService;
     }
 
     @Override
@@ -180,6 +188,7 @@ public class AuthServiceImpl implements AuthService {
         refreshTokenRepository.delete(existing);
 
         Membership membership = membershipRepository.findByWorkspaceIdAndUserId(workspace.getId(), user.getId())
+            .filter(value -> value.getStatus() == MemberStatus.ACTIVE)
             .orElseThrow(() -> new BadRequestException("Membership not found"));
 
         Subscription subscription = subscriptionRepository.findByWorkspaceId(workspace.getId())
@@ -209,6 +218,7 @@ public class AuthServiceImpl implements AuthService {
         Workspace workspace = new Workspace();
         workspace.setName(workspaceName);
         workspace.setCreatedAt(Instant.now());
+        workspace.setOnboardingStep(OnboardingStep.PLAN);
         workspace = workspaceRepository.save(workspace);
 
         Membership membership = new Membership();
@@ -228,20 +238,7 @@ public class AuthServiceImpl implements AuthService {
             permissionRepository.save(permission);
         }
 
-        Plan standardPlan = planRepository.findByCode(DEFAULT_PLAN_CODE)
-            .orElseThrow(() -> new BadRequestException("Default plan not found"));
-
-        LocalDate now = LocalDate.now();
-        Subscription subscription = new Subscription();
-        subscription.setWorkspace(workspace);
-        subscription.setPlan(standardPlan);
-        subscription.setBillingCycle(BillingCycle.MONTHLY);
-        subscription.setCurrentPeriodStart(now);
-        subscription.setCurrentPeriodEnd(now.plusDays(30));
-        subscription.setStatus(SubscriptionStatus.ACTIVE);
-        subscription.setAiUsedCount(0);
-        subscription.setAiQuotaResetDate(now.plusDays(30));
-        subscriptionRepository.save(subscription);
+        lifecycleService.startTrial(workspace);
 
         return membership;
     }
@@ -253,8 +250,53 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private Membership findActiveMembership(UUID userId) {
-        return membershipRepository.findFirstByUserId(userId)
-            .orElseThrow(() -> new BadRequestException("No workspace found for this user"));
+        List<Membership> active = membershipRepository.findByUserIdAndStatus(userId, MemberStatus.ACTIVE);
+        if (!active.isEmpty()) {
+            return active.stream().filter(membership -> membership.getRole() == MemberRole.OWNER).findFirst()
+                .orElse(active.getFirst());
+        }
+        if (!membershipRepository.findByUserIdAndStatus(userId, MemberStatus.INVITED).isEmpty()) {
+            throw new BadRequestException(PENDING_INVITE);
+        }
+        throw new BadRequestException("No workspace found for this user");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public InvitationResponse getInvitation(String token) {
+        return workspaceService.getInvitation(token);
+    }
+
+    @Override
+    @Transactional
+    public AuthWithRefresh acceptInvitation(AcceptInvitationRequest request, UUID currentUserId) {
+        AcceptedInvitation accepted = workspaceService.acceptInvitation(request, currentUserId);
+        return issueTokens(membershipRepository.findByWorkspaceIdAndUserId(accepted.workspaceId(), accepted.userId())
+            .orElseThrow(() -> new BadRequestException("Membership not found")));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WorkspaceInfo> workspaces(UUID userId) {
+        return membershipRepository.findByUserIdAndStatus(userId, MemberStatus.ACTIVE).stream()
+            .map(membership -> {
+                Workspace workspace = membership.getWorkspace();
+                Plan plan = subscriptionRepository.findByWorkspaceId(workspace.getId()).map(Subscription::getPlan)
+                    .orElse(null);
+                return new WorkspaceInfo(workspace.getId(), workspace.getName(), plan == null ? null : plan.getCode(),
+                    plan == null ? null : plan.getName(), membership.getRole().name().toLowerCase(Locale.ROOT),
+                    onboardingStep(workspace));
+            })
+            .toList();
+    }
+
+    @Override
+    @Transactional
+    public AuthWithRefresh switchWorkspace(UUID userId, UUID workspaceId) {
+        Membership membership = membershipRepository.findByWorkspaceIdAndUserId(workspaceId, userId)
+            .filter(value -> value.getStatus() == MemberStatus.ACTIVE)
+            .orElseThrow(() -> new ForbiddenException("Bạn không thuộc workspace này"));
+        return issueTokens(membership);
     }
 
     private AuthWithRefresh issueTokens(Membership membership) {
@@ -301,10 +343,15 @@ public class AuthServiceImpl implements AuthService {
 
         String planCode = plan != null ? plan.getCode() : null;
         String planName = plan != null ? plan.getName() : null;
-        WorkspaceInfo workspaceInfo = new WorkspaceInfo(workspace.getId(), workspace.getName(), planCode, planName);
+        WorkspaceInfo workspaceInfo = new WorkspaceInfo(workspace.getId(), workspace.getName(), planCode, planName,
+            role, onboardingStep(workspace));
 
         AuthResponse response = new AuthResponse(accessToken, userInfo, workspaceInfo);
         return new AuthWithRefresh(response, rawRefreshToken);
+    }
+
+    private static String onboardingStep(Workspace workspace) {
+        return (workspace.getOnboardingStep() == null ? OnboardingStep.DONE : workspace.getOnboardingStep()).toJson();
     }
 
     private static String displayNameOf(GoogleIdentity identity) {

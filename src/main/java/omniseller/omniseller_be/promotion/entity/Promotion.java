@@ -58,6 +58,12 @@ public class Promotion {
     @Column(name = "applied_shop_ids", columnDefinition = "jsonb", nullable = false)
     private List<String> appliedShopIds;
 
+    @Column(name = "usage_limit")
+    private Integer usageLimit;
+
+    @Column(name = "platform_voucher_cost", nullable = false)
+    private Long platformVoucherCost;
+
     @Column(name = "status", length = 10, nullable = false)
     private PromotionStatus status;
 

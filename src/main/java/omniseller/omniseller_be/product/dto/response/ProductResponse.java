@@ -20,6 +20,7 @@ public record ProductResponse(
     String stockStatus,
     String status,
     Instant createdAt,
-    Instant updatedAt
+    Instant updatedAt,
+    Integer leadTimeDays
 ) {
 }

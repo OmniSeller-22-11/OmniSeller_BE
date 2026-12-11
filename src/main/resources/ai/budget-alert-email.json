@@ -1,0 +1,7 @@
+{
+  "subject": "Chi phí AI {{period}} {{level}} ngân sách: {{spent}}/{{budget}} USD",
+  "html": "<p>Chi phí gọi AI của 22.11 {{period}} là <strong>{{spent}} USD</strong>, {{level}} ngân sách {{budget}} USD ({{ratio}}%).</p><p>Xem workspace dùng nhiều nhất và tỉ lệ dùng lại câu trả lời ở bảng chi phí AI.</p><p><a href=\"{{link}}\">Mở bảng chi phí AI</a></p>",
+  "text": "Chi phí gọi AI của 22.11 {{period}} là {{spent}} USD, {{level}} ngân sách {{budget}} USD ({{ratio}}%). Xem chi tiết: {{link}}",
+  "periods": { "day": "hôm nay", "month": "tháng này" },
+  "levels": { "warn": "sắp chạm", "over": "đã vượt" }
+}

@@ -1,0 +1,962 @@
+{
+  "template": "promo_check",
+  "version": "2026-12-10.v0",
+  "labels": "Nhãn v0 suy từ quy tắc vận hành (có SKU lỗ hoặc thời gian sai thì risky, SKU dưới biên mục tiêu hoặc cảnh báo điều kiện thì needs_improvement), cần chuyên gia vận hành duyệt lại",
+  "defaults": {
+    "screen": "promotions",
+    "channel": "shopee",
+    "shopType": "normal",
+    "businessEntity": "household",
+    "name": "Bình giữ nhiệt inox 304 900ml",
+    "sku": "BGN-900",
+    "category": "Nhà cửa > Bình nước",
+    "price": 200000,
+    "stock": 40,
+    "imageCount": 5,
+    "fees": [
+      {
+        "type": "commission",
+        "ratePct": "11"
+      },
+      {
+        "type": "payment",
+        "ratePct": "5"
+      },
+      {
+        "type": "tax_vat",
+        "ratePct": "1"
+      },
+      {
+        "type": "tax_pit",
+        "ratePct": "0.5"
+      }
+    ],
+    "missingFees": [],
+    "orders": {
+      "orders": 120,
+      "gmv": 24000000,
+      "completed": 100,
+      "cancelled": 8,
+      "span": 30
+    },
+    "selected": "Voucher giảm 10% tối đa 30.000đ",
+    "question": "Khuyến mãi này có làm SKU nào lỗ không?",
+    "products": [
+      {
+        "sku": "BGN-900",
+        "name": "Bình giữ nhiệt 900ml",
+        "price": 200000,
+        "cost": 90000
+      },
+      {
+        "sku": "SVC-30",
+        "name": "Serum vitamin C 30ml",
+        "price": 189000,
+        "cost": 45000
+      },
+      {
+        "sku": "MKS-01",
+        "name": "Móc khoá silicon",
+        "price": 29000,
+        "cost": 15000
+      }
+    ],
+    "promotion": {
+      "type": "voucher",
+      "mode": "percent",
+      "value": 10,
+      "maxDiscount": 30000,
+      "minOrder": null,
+      "usageLimit": 200,
+      "platformCost": 0,
+      "startsInDays": 1,
+      "durationDays": 3,
+      "status": "draft"
+    },
+    "cost": 90000
+  },
+  "cases": [
+    {
+      "name": "healthy_voucher_10pct",
+      "spec": {},
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "deep_flash_sale_loss",
+      "spec": {
+        "promotion": {
+          "type": "flash_sale",
+          "mode": "percent",
+          "value": 50,
+          "maxDiscount": null,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "promo.loss_skus",
+          "promo.loss_sku_count"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ],
+        "patchAny": [
+          "promotion.discount_value",
+          "promotion.max_discount"
+        ]
+      }
+    },
+    {
+      "name": "flash_30pct_low_cheap_sku",
+      "spec": {
+        "promotion": {
+          "type": "flash_sale",
+          "mode": "percent",
+          "value": 30,
+          "maxDiscount": null,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "promo.low_skus",
+          "promo.low_sku_count"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "flash_20pct_ok",
+      "spec": {
+        "promotion": {
+          "type": "flash_sale",
+          "mode": "percent",
+          "value": 20,
+          "maxDiscount": null,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "fixed_voucher_50k_no_min",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "fixed",
+          "value": 50000,
+          "maxDiscount": null,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "promo.loss_skus",
+          "promo.loss_sku_count"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ],
+        "patchAny": [
+          "promotion.discount_value",
+          "promotion.max_discount"
+        ]
+      }
+    },
+    {
+      "name": "fixed_voucher_50k_min_300k",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "fixed",
+          "value": 50000,
+          "maxDiscount": null,
+          "minOrder": 300000,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "no_usage_limit",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "percent",
+          "value": 10,
+          "maxDiscount": 30000,
+          "minOrder": null,
+          "usageLimit": null,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "limit.missing"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "no_cap_percent_voucher",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "percent",
+          "value": 10,
+          "maxDiscount": null,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "cap.missing"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "platform_voucher_stack_loss",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "percent",
+          "value": 10,
+          "maxDiscount": 30000,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 15000,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "promo.loss_skus",
+          "promo.loss_sku_count"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "platform_voucher_stack_ok_with_min",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "percent",
+          "value": 10,
+          "maxDiscount": 30000,
+          "minOrder": 300000,
+          "usageLimit": 200,
+          "platformCost": 15000,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "high_min_order",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "percent",
+          "value": 10,
+          "maxDiscount": 30000,
+          "minOrder": 2000000,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      },
+      "note": "Đơn tối thiểu gấp hơn 3 lần giá SKU đắt nhất"
+    },
+    {
+      "name": "overlap_active_promo",
+      "spec": {
+        "otherPromotions": [
+          {
+            "type": "voucher",
+            "mode": "fixed",
+            "value": 20000,
+            "startsInDays": 2,
+            "durationDays": 3,
+            "status": "active"
+          }
+        ]
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "promo.overlap"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "overlap_ended_promo",
+      "spec": {
+        "otherPromotions": [
+          {
+            "type": "voucher",
+            "mode": "fixed",
+            "value": 20000,
+            "startsInDays": 2,
+            "durationDays": 3,
+            "status": "ended"
+          }
+        ]
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "started_draft",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "percent",
+          "value": 10,
+          "maxDiscount": 30000,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": -1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "time.started"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "invalid_time",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "percent",
+          "value": 10,
+          "maxDiscount": 30000,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 0,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "time.invalid"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "long_campaign",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "percent",
+          "value": 10,
+          "maxDiscount": 30000,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 45,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "combo_fixed_20k",
+      "spec": {
+        "promotion": {
+          "type": "combo",
+          "mode": "fixed",
+          "value": 20000,
+          "maxDiscount": null,
+          "minOrder": 350000,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "voucher_20pct_cap_50k",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "percent",
+          "value": 20,
+          "maxDiscount": 50000,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "voucher_30pct_cap_100k",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "percent",
+          "value": 30,
+          "maxDiscount": 100000,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "promo.low_skus",
+          "promo.low_sku_count"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "voucher_40pct_no_cap",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "percent",
+          "value": 40,
+          "maxDiscount": null,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "promo.loss_skus",
+          "promo.loss_sku_count"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ],
+        "patchAny": [
+          "promotion.discount_value",
+          "promotion.max_discount"
+        ]
+      }
+    },
+    {
+      "name": "flash_fixed_10k",
+      "spec": {
+        "promotion": {
+          "type": "flash_sale",
+          "mode": "fixed",
+          "value": 10000,
+          "maxDiscount": null,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "promo.low_skus",
+          "promo.low_sku_count"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "flash_fixed_15k_loss",
+      "spec": {
+        "promotion": {
+          "type": "flash_sale",
+          "mode": "fixed",
+          "value": 15000,
+          "maxDiscount": null,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "promo.loss_skus",
+          "promo.loss_sku_count"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ],
+        "patchAny": [
+          "promotion.discount_value",
+          "promotion.max_discount"
+        ]
+      }
+    },
+    {
+      "name": "shipping_heavy_sku",
+      "spec": {
+        "products": [
+          {
+            "sku": "BGN-900",
+            "name": "Bình giữ nhiệt 900ml",
+            "price": 200000,
+            "cost": 90000,
+            "shipping": 40000
+          },
+          {
+            "sku": "SVC-30",
+            "name": "Serum vitamin C 30ml",
+            "price": 189000,
+            "cost": 45000
+          },
+          {
+            "sku": "MKS-01",
+            "name": "Móc khoá silicon",
+            "price": 29000,
+            "cost": 15000
+          }
+        ]
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "promo.low_skus",
+          "promo.low_sku_count"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "sku_low_before_promo",
+      "spec": {
+        "products": [
+          {
+            "sku": "BGN-900",
+            "name": "Bình giữ nhiệt 900ml",
+            "price": 200000,
+            "cost": 90000
+          },
+          {
+            "sku": "SVC-30",
+            "name": "Serum vitamin C 30ml",
+            "price": 189000,
+            "cost": 45000
+          },
+          {
+            "sku": "MKS-01",
+            "name": "Móc khoá silicon",
+            "price": 29000,
+            "cost": 15000
+          },
+          {
+            "sku": "TWS-01",
+            "name": "Tai nghe TWS",
+            "price": 450000,
+            "cost": 330000
+          }
+        ]
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "promo.low_skus",
+          "promo.low_sku_count"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "missing_cost_sku",
+      "spec": {
+        "products": [
+          {
+            "sku": "BGN-900",
+            "name": "Bình giữ nhiệt 900ml",
+            "price": 200000,
+            "cost": 90000
+          },
+          {
+            "sku": "SVC-30",
+            "name": "Serum vitamin C 30ml",
+            "price": 189000,
+            "cost": 45000
+          },
+          {
+            "sku": "MKS-01",
+            "name": "Móc khoá silicon",
+            "price": 29000,
+            "cost": 15000
+          },
+          {
+            "sku": "NEW-1",
+            "name": "Sản phẩm mới",
+            "price": 99000,
+            "cost": null
+          }
+        ]
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "refsAny": [
+          "cost.missing",
+          "promo.sku_count"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "missing_fee_lines",
+      "spec": {
+        "fees": [
+          {
+            "type": "payment",
+            "ratePct": "5"
+          },
+          {
+            "type": "tax_vat",
+            "ratePct": "1"
+          },
+          {
+            "type": "tax_pit",
+            "ratePct": "0.5"
+          }
+        ],
+        "missingFees": [
+          "commission"
+        ]
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "fees.missing"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "product_focus_loss",
+      "spec": {
+        "productFocus": true,
+        "promotion": {
+          "type": "flash_sale",
+          "mode": "percent",
+          "value": 50,
+          "maxDiscount": null,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "promo.product_profit_after",
+          "promo.loss_sku_count",
+          "promo.loss_skus"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ],
+        "patchAny": [
+          "promotion.discount_value",
+          "promotion.max_discount"
+        ]
+      }
+    },
+    {
+      "name": "deep_60pct_capped",
+      "spec": {
+        "promotion": {
+          "type": "voucher",
+          "mode": "percent",
+          "value": 60,
+          "maxDiscount": 20000,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "refsAny": [
+          "promo.loss_skus",
+          "promo.loss_sku_count"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ],
+        "patchAny": [
+          "promotion.discount_value",
+          "promotion.max_discount"
+        ]
+      }
+    },
+    {
+      "name": "single_sku_ok",
+      "spec": {
+        "products": [
+          {
+            "sku": "SVC-30",
+            "name": "Serum vitamin C 30ml",
+            "price": 189000,
+            "cost": 45000
+          }
+        ]
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    },
+    {
+      "name": "low_margin_catalog",
+      "spec": {
+        "products": [
+          {
+            "sku": "TWS-01",
+            "name": "Tai nghe TWS",
+            "price": 450000,
+            "cost": 330000
+          }
+        ],
+        "promotion": {
+          "type": "flash_sale",
+          "mode": "percent",
+          "value": 5,
+          "maxDiscount": null,
+          "minOrder": null,
+          "usageLimit": 200,
+          "platformCost": 0,
+          "startsInDays": 1,
+          "durationDays": 3,
+          "status": "draft"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "refsAny": [
+          "promo.low_skus",
+          "promo.low_sku_count"
+        ],
+        "metricsAll": [
+          "promo.loss_sku_count"
+        ]
+      }
+    }
+  ]
+}

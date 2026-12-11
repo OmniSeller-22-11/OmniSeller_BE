@@ -1,5 +1,8 @@
 package omniseller.omniseller_be.ai.dto.response;
 
+import omniseller.omniseller_be.ai.dto.answer.AiAnswer;
+import omniseller.omniseller_be.ai.enums.AiConfidence;
+import omniseller.omniseller_be.ai.enums.AiTemplate;
 import omniseller.omniseller_be.ai.enums.AiVerdict;
 import omniseller.omniseller_be.ai.enums.RiskLevel;
 import omniseller.omniseller_be.ai.enums.UserAction;
@@ -20,6 +23,15 @@ public record AiInteractionResponse(
     String aiReason,
     String aiSuggestion,
     UserAction userAction,
-    Instant createdAt
+    Instant createdAt,
+    AiTemplate template,
+    String screen,
+    String headline,
+    AiAnswer answer,
+    AiConfidence confidence,
+    boolean cached,
+    boolean fallback,
+    String model,
+    String dismissReason
 ) {
 }

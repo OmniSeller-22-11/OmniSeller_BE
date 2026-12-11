@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface AdCampaignRepository extends JpaRepository<AdCampaign, UUID> {
 
     List<AdCampaign> findByWorkspaceId(UUID workspaceId);
+
+    List<AdCampaign> findByShopId(UUID shopId);
 }

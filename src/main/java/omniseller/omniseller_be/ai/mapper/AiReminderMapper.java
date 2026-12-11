@@ -10,5 +10,6 @@ import org.mapstruct.Mapping;
 public interface AiReminderMapper {
 
     @Mapping(source = "targetProduct.id", target = "targetProductId")
+    @Mapping(target = "prepared", ignore = true)
     AiReminderResponse toResponse(AiReminder entity);
 }

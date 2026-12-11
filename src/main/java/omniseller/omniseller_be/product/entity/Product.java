@@ -68,6 +68,9 @@ public class Product {
     @Column(nullable = false)
     private Integer stock;
 
+    @Column(name = "lead_time_days")
+    private Integer leadTimeDays;
+
     @Column(name = "stock_status", nullable = false, length = 5)
     private StockStatus stockStatus;
 

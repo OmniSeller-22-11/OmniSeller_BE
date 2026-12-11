@@ -21,6 +21,10 @@ public record AdCampaignResponse(
     BigDecimal roasActual,
     BigDecimal roasBreakeven,
     String healthStatus,
-    Instant createdAt
+    Instant createdAt,
+    BigDecimal targetRoas,
+    AdWindowStats shortWindow,
+    AdWindowStats longWindow,
+    LocalDate lastStatDate
 ) {
 }

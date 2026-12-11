@@ -7,7 +7,7 @@ import omniseller.omniseller_be.common.mapper.MapStructConfig;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
-@Mapper(config = MapStructConfig.class)
+@Mapper(config = MapStructConfig.class, uses = AiAnswerConverter.class)
 public interface AiInteractionMapper {
 
     @Mapping(source = "membership.id", target = "membershipId")
@@ -25,5 +25,24 @@ public interface AiInteractionMapper {
     @Mapping(target = "aiSuggestion", ignore = true)
     @Mapping(target = "userAction", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "template", ignore = true)
+    @Mapping(target = "headline", ignore = true)
+    @Mapping(target = "answer", ignore = true)
+    @Mapping(target = "contextSnapshot", ignore = true)
+    @Mapping(target = "confidence", ignore = true)
+    @Mapping(target = "promptVersion", ignore = true)
+    @Mapping(target = "provider", ignore = true)
+    @Mapping(target = "model", ignore = true)
+    @Mapping(target = "promptTokens", ignore = true)
+    @Mapping(target = "completionTokens", ignore = true)
+    @Mapping(target = "reasoningTokens", ignore = true)
+    @Mapping(target = "latencyMs", ignore = true)
+    @Mapping(target = "costUsd", ignore = true)
+    @Mapping(target = "attempts", ignore = true)
+    @Mapping(target = "cached", ignore = true)
+    @Mapping(target = "fallback", ignore = true)
+    @Mapping(target = "validationFlags", ignore = true)
+    @Mapping(target = "dismissReason", ignore = true)
+    @Mapping(target = "actionAt", ignore = true)
     AiInteraction toEntity(AiInteractionRequest request);
 }

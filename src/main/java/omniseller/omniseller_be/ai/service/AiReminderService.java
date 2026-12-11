@@ -13,5 +13,7 @@ public interface AiReminderService {
 
     void resolveReminder(UUID reminderId);
 
+    AiReminderResponse snoozeReminder(UUID reminderId, int days);
+
     int scanAndCreateReminders(UUID workspaceId);
 }

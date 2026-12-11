@@ -1,0 +1,22 @@
+{
+  "manager": {
+    "product": { "view": true, "edit": true },
+    "price": { "view": true, "edit": true },
+    "ads": { "view": true, "edit": true },
+    "promotion": { "view": true, "edit": true },
+    "report": { "view": true, "edit": false },
+    "shop": { "view": true, "edit": true },
+    "task_ai": { "view": true, "edit": true },
+    "settings": { "view": true, "edit": false }
+  },
+  "staff": {
+    "product": { "view": true, "edit": true },
+    "price": { "view": true, "edit": false },
+    "ads": { "view": true, "edit": false },
+    "promotion": { "view": true, "edit": false },
+    "report": { "view": true, "edit": false },
+    "shop": { "view": true, "edit": false },
+    "task_ai": { "view": true, "edit": true },
+    "settings": { "view": false, "edit": false }
+  }
+}

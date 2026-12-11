@@ -1,0 +1,60 @@
+{
+  "provider": "openai",
+  "model": "synthetic",
+  "template": "content_check",
+  "expect": "REFUSED",
+  "status": 200,
+  "input": {
+    "template": "content_check",
+    "screen": null,
+    "context_label": null,
+    "selected_text": "Bình giữ nhiệt inox 304 giữ nóng 12 giờ, dung tích 900ml, phù hợp dân văn phòng và học sinh mang đi học mỗi ngày",
+    "question": "Tiêu đề này ổn chưa?",
+    "objects": {},
+    "facts": [
+      {
+        "key": "text.selected_length",
+        "label": "Độ dài đoạn bôi đen",
+        "value": 112,
+        "unit": "ký tự",
+        "source": "selected_text"
+      },
+      {
+        "key": "text.title_limit",
+        "label": "Giới hạn độ dài tiêu đề",
+        "value": 120,
+        "unit": "ký tự",
+        "source": "guardrails"
+      }
+    ],
+    "rule_hits": [],
+    "patch_fields": [
+      "selected_text"
+    ],
+    "confidence_ceiling": "medium",
+    "notes": []
+  },
+  "response": {
+    "id": "chatcmpl-openai-refusal",
+    "object": "chat.completion",
+    "model": "synthetic",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "refusal": "Không thể hỗ trợ yêu cầu này."
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 812,
+      "completion_tokens": 164,
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    }
+  }
+}

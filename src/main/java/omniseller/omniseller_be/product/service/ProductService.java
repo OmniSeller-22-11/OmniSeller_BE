@@ -11,6 +11,8 @@ public interface ProductService {
 
     Page<ProductResponse> getProducts(UUID workspaceId, String search, Pageable pageable);
 
+    Page<ProductResponse> getProducts(UUID workspaceId, String search, UUID shopId, Pageable pageable);
+
     ProductResponse getProduct(UUID workspaceId, UUID productId);
 
     ProductResponse createProduct(UUID workspaceId, ProductRequest request);

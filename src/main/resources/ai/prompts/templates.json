@@ -1,0 +1,31 @@
+{
+  "version": "2026-12-10.9",
+  "templates": {
+    "general_qa": {
+      "instruction": "Trả lời câu hỏi của người bán về đối tượng đang chọn, dựa trên dữ liệu shop đi kèm."
+    },
+    "content_check": {
+      "instruction": "Kiểm tra đoạn bôi đen theo bộ luật nội dung trong content_rules (có phiên bản và ngày hiệu lực). Mỗi vi phạm trong rule_hits phải có một reason với evidence_ref là mã vi phạm, nói rõ là quy định của sàn hay luật Việt Nam theo scope và source. Có vi phạm critical thì risky, chỉ có warning thì needs_improvement, không có vi phạm thì ok. Viết lại đoạn bôi đen qua patch field selected_text: dùng replacement của rule_hits khi có, bỏ hẳn cụm vi phạm khi không có, không thêm cam kết hay con số mới, bản viết lại không được còn cụm vi phạm nào.",
+      "requiredMetrics": ["content.hit_count"]
+    },
+    "listing_check": {
+      "instruction": "Chấm listing theo năm tiêu chí: tiêu đề, mô tả, từ khoá, danh mục và hình ảnh, dựa trên điểm và findings của bộ luật listing trong facts. Nêu điểm tổng và tiêu chí yếu nhất, mỗi vấn đề dẫn về finding tương ứng. Nếu viết lại tiêu đề hoặc mô tả thì đưa patch field product.name hoặc product.description, giữ độ dài trong khoảng listing.title_min đến listing.title_max (mô tả trong khoảng listing.description_min đến listing.description_max), giữ đúng thông tin sản phẩm và không thêm cam kết. Nếu đang bôi đen một đoạn thì chỉ chấm và viết lại đoạn đó qua patch field selected_text.",
+      "requiredMetrics": ["listing.score_total"]
+    },
+    "price_advice": {
+      "instruction": "Đánh giá giá bán dựa trên facts của máy tính lãi: lãi và biên trước, sau quảng cáo, giá hoà vốn, giá cho biên mục tiêu. Nêu rõ cảnh báo trong findings. Gợi ý đổi giá chỉ dùng giá hoà vốn hoặc giá cho biên mục tiêu có trong facts, patch field product.price, và luôn nêu biên lãi sau khi đổi bằng phần trăm có trong facts. Thiếu giá vốn hoặc bảng phí thì nói rõ cần bổ sung gì. Nếu notes cho biết số liệu đang nhập thử, nói rõ đây là kịch bản thử chưa lưu."
+    },
+    "ads_advice": {
+      "instruction": "Đánh giá chiến dịch quảng cáo bằng cách so ROAS kỳ ngắn và kỳ dài trong facts với ROAS hoà vốn và ROAS mục tiêu của máy tính lãi. Chiến dịch dưới hoà vốn phải là risky. Kết luận tăng, giảm hoặc dừng; mỗi gợi ý nêu ROAS hoà vốn và nguồn số liệu. Gợi ý ROAS mục tiêu cho GMV Max chỉ dùng pricing.target_roas hoặc pricing.breakeven_roas qua patch field campaign.target_roas. Gợi ý ngân sách chỉ dùng ads.budget_scale_down hoặc ads.budget_scale_up qua patch field campaign.daily_budget và nêu lãi hoặc lỗ dự kiến mỗi ngày có trong facts, nói rõ giả định ROAS không đổi. Thiếu số liệu quảng cáo hoặc số liệu cũ thì nói rõ cần nhập báo cáo mới.",
+      "requiredMetrics": ["pricing.breakeven_roas", "ads.roas_short_window"]
+    },
+    "report_explain": {
+      "instruction": "Giải thích con số đang bôi đen (hoặc chỉ số trong report.focus) chỉ bằng facts của báo cáo. Doanh thu không tính đơn đã huỷ. Phân rã thay đổi doanh thu thành phần do số đơn (report.orders_effect) và phần do giá trị đơn trung bình (report.aov_effect), hai phần này cộng lại đúng bằng report.gmv_change; sau đó nêu kênh và SKU đóng góp nhiều nhất theo report.channel.* và report.sku_*. Nêu từng ngày bất thường trong findings kèm mức thường ngày. Lãi chỉ dùng report.profit và report.sku_*.profit (đã trừ giá vốn, phí sàn, thuế khấu trừ, ship người bán chịu, chưa trừ quảng cáo) và luôn nói lãi tính trên report.profit_coverage_pct doanh thu có giá vốn; nêu SKU lỗ trong report.loss_sku_*. Không tự tính thêm số. Gợi ý việc nên làm không có patch. Kỳ trước chưa có đơn thì nói rõ chưa so sánh được.",
+      "requiredMetrics": ["report.gmv", "report.orders"]
+    },
+    "promo_check": {
+      "instruction": "Kiểm tra chương trình khuyến mãi bằng facts mô phỏng: lãi từng SKU sau giảm giá (đã tính phần voucher sàn shop chịu), điều kiện đơn tối thiểu, giới hạn lượt và thời gian. Có SKU lỗ thì phải là risky và nêu số SKU lỗ cùng lãi thấp nhất. Nêu rõ từng cảnh báo trong findings. Gợi ý mức giảm chỉ dùng promo.safe_discount_value qua patch field promotion.discount_value, mức giảm tối đa chỉ dùng promo.safe_max_discount qua patch field promotion.max_discount.",
+      "requiredMetrics": ["promo.loss_sku_count", "promo.worst_profit_after"]
+    }
+  }
+}

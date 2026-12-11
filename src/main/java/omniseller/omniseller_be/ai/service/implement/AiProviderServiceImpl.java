@@ -1,178 +1,291 @@
 package omniseller.omniseller_be.ai.service.implement;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import omniseller.omniseller_be.ai.dto.ChatGptAnalysisResult;
+import omniseller.omniseller_be.ai.config.AiProperties;
+import omniseller.omniseller_be.ai.dto.AiExchange;
+import omniseller.omniseller_be.ai.dto.gateway.AiCompletion;
+import omniseller.omniseller_be.ai.dto.gateway.AiPrompt;
+import omniseller.omniseller_be.ai.dto.gateway.AiUsage;
+import omniseller.omniseller_be.ai.exception.AiProviderException;
+import omniseller.omniseller_be.ai.exception.AiProviderException.Reason;
+import omniseller.omniseller_be.ai.service.AiCompletionParser;
+import omniseller.omniseller_be.ai.service.AiExchangeRecorder;
 import omniseller.omniseller_be.ai.service.AiProviderService;
+import omniseller.omniseller_be.ai.support.StreamingCompletionReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 @Service
 public class AiProviderServiceImpl implements AiProviderService {
 
     private static final Logger log = LoggerFactory.getLogger(AiProviderServiceImpl.class);
 
-    private static final String SYSTEM_PROMPT = """
-        Bạn là chuyên gia kiểm tra nội dung sản phẩm bán trên sàn thương mại điện tử Việt Nam (Shopee, TikTok Shop).
+    private static final String OLLAMA = "ollama";
+    private static final String OPENAI = "openai";
+    private static final String RULES = "rules";
+    private static final String API_PATH = "/v1";
+    private static final String CHAT_COMPLETIONS_PATH = "/chat/completions";
+    private static final String SCHEMA_NAME = "operations_answer";
+    private static final String SCHEMA_LOCATION = "ai/answer.schema.json";
+    private static final int LOG_SNIPPET_LENGTH = 300;
+    private static final BigDecimal TOKENS_PER_MILLION = BigDecimal.valueOf(1_000_000);
+    private static final int COST_SCALE = 6;
 
-        Nhiệm vụ: phân tích đoạn văn bản mà người dùng bôi đen và trả lời câu hỏi của họ.
-
-        Quy tắc kiểm tra:
-        - Từ ngữ cấm: "chính hãng 100%", "giá rẻ nhất", "tốt nhất thị trường", "chữa bệnh", "trị dứt điểm", "cam kết hiệu quả", và các từ khẳng định tuyệt đối tương tự.
-        - Tiêu đề ≤ 120 ký tự, không viết hoa toàn bộ, không nhồi từ khoá.
-        - Mô tả nên có từ khoá SEO tự nhiên, không spam.
-        - Giá phải hợp lý so với giá vốn (lãi tối thiểu 5%).
-
-        Trả lời CHÍNH XÁC theo format JSON (không markdown, không giải thích thêm):
-        {
-          "verdict": "ok" hoặc "needs_improvement" hoặc "risky",
-          "riskLevel": "low" hoặc "medium" hoặc "high",
-          "reason": "Lý do ngắn gọn, 1-2 câu tiếng Việt",
-          "suggestion": "Đoạn viết lại gợi ý (null nếu verdict là ok)"
-        }""";
-
-    private static final List<String> BANNED_WORDS = List.of(
-        "chính hãng 100%", "giá rẻ nhất", "tốt nhất thị trường",
-        "chữa bệnh", "trị dứt điểm", "cam kết hiệu quả",
-        "vĩnh viễn không đối thủ", "đỉnh cao", "triệt để"
-    );
-
-    @Value("${app.ai.provider:ollama}")
-    private String provider;
-
-    @Value("${app.ai.ollama.base-url:http://localhost:11434}")
-    private String ollamaBaseUrl;
-
-    @Value("${app.ai.ollama.model:qwen2.5:3b}")
-    private String ollamaModel;
-
-    @Value("${app.ai.openai.base-url:https://api.openai.com}")
-    private String openaiBaseUrl;
-
-    @Value("${app.ai.openai.api-key:}")
-    private String openaiApiKey;
-
-    @Value("${app.ai.openai.model:gpt-4o-mini}")
-    private String openaiModel;
-
-    @Value("${app.ai.max-tokens:500}")
-    private int maxTokens;
-
-    @Value("${app.ai.timeout-seconds:30}")
-    private int timeoutSeconds;
-
+    private final String provider;
+    private final AiProperties.ProviderSettings settings;
     private final ObjectMapper objectMapper;
+    private final AiCompletionParser completionParser;
+    private final AiExchangeRecorder exchangeRecorder;
+    private final RestClient restClient;
+    private final Map<String, Object> responseFormat;
 
-    public AiProviderServiceImpl(ObjectMapper objectMapper) {
+    public AiProviderServiceImpl(AiProperties properties,
+                                 ObjectMapper objectMapper,
+                                 AiCompletionParser completionParser,
+                                 AiExchangeRecorder exchangeRecorder) {
+        this.provider = properties.provider() == null ? RULES : properties.provider().toLowerCase();
+        this.settings = resolveSettings(properties);
         this.objectMapper = objectMapper;
+        this.completionParser = completionParser;
+        this.exchangeRecorder = exchangeRecorder;
+        this.restClient = settings == null ? null : buildRestClient(settings);
+        this.responseFormat = buildResponseFormat(loadSchema(objectMapper));
     }
 
     @Override
-    public ChatGptAnalysisResult analyzeContent(String selectedText, String userQuestion,
-                                                 String channelName, String productName) {
-        boolean useOllama = "ollama".equalsIgnoreCase(provider);
-        boolean useOpenai = "openai".equalsIgnoreCase(provider);
+    public boolean isConfigured() {
+        return settings != null;
+    }
 
-        if (useOpenai && (openaiApiKey == null || openaiApiKey.isBlank())) {
-            log.info("OpenAI API key not configured, using rule-based fallback");
-            return fallbackRuleBased(selectedText);
+    @Override
+    public String providerName() {
+        return settings == null ? RULES : provider;
+    }
+
+    @Override
+    public String modelName() {
+        return settings == null ? RULES : settings.model();
+    }
+
+    @Override
+    public AiCompletion complete(AiPrompt prompt, Object recordedInput, Consumer<String> contentListener) {
+        if (settings == null) {
+            throw new IllegalStateException("AI provider is not configured");
         }
-
-        if (!useOllama && !useOpenai) {
-            log.info("Unknown AI provider '{}', using rule-based fallback", provider);
-            return fallbackRuleBased(selectedText);
-        }
-
-        String baseUrl = useOllama ? ollamaBaseUrl + "/v1" : openaiBaseUrl + "/v1";
-        String model = useOllama ? ollamaModel : openaiModel;
-
-        String userPrompt = "Kênh: %s. Sản phẩm: %s.\nĐoạn bôi đen: \"%s\"\nCâu hỏi: %s"
-            .formatted(
-                channelName != null ? channelName : "Không rõ",
-                productName != null ? productName : "Không rõ",
-                selectedText,
-                userQuestion
-            );
-
-        Map<String, Object> requestBody = Map.of(
-            "model", model,
-            "max_tokens", maxTokens,
-            "temperature", 0.3,
-            "messages", List.of(
-                Map.of("role", "system", "content", SYSTEM_PROMPT),
-                Map.of("role", "user", "content", userPrompt)
-            )
-        );
-
+        boolean streaming = contentListener != null;
+        String requestJson = writeJson(buildRequestBody(prompt, streaming));
+        long startedAt = System.nanoTime();
+        ProviderResponse response;
         try {
-            RestClient.Builder builder = RestClient.builder()
-                .baseUrl(baseUrl);
-
-            RestClient client = builder.build();
-
-            RestClient.RequestBodySpec request = client.post()
-                .uri("/chat/completions")
-                .contentType(MediaType.APPLICATION_JSON);
-
-            if (useOpenai) {
-                request = request.header("Authorization", "Bearer " + openaiApiKey);
-            }
-
-            String responseJson = request
-                .body(requestBody)
-                .retrieve()
-                .body(String.class);
-
-            JsonNode root = objectMapper.readTree(responseJson);
-            String content = root.path("choices").get(0).path("message").path("content").asText();
-
-            String cleanContent = content.strip();
-            if (cleanContent.startsWith("```")) {
-                cleanContent = cleanContent.replaceAll("^```(?:json)?\\s*", "").replaceAll("\\s*```$", "");
-            }
-
-            return objectMapper.readValue(cleanContent, ChatGptAnalysisResult.class);
-        } catch (Exception e) {
-            log.error("{} API call failed: {}", useOllama ? "Ollama" : "OpenAI", e.getMessage());
-            throw new RuntimeException("AI response invalid", e);
+            response = restClient.post()
+                .uri(CHAT_COMPLETIONS_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(requestJson.getBytes(StandardCharsets.UTF_8))
+                .exchangeForRequiredValue((request, clientResponse) -> {
+                    int status = clientResponse.getStatusCode().value();
+                    if (status >= 400 || !streaming) {
+                        String body = new String(clientResponse.getBody().readAllBytes(), StandardCharsets.UTF_8);
+                        return new ProviderResponse(status, body, null, elapsedMillis(startedAt));
+                    }
+                    StringBuilder raw = new StringBuilder();
+                    try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(clientResponse.getBody(), StandardCharsets.UTF_8))) {
+                        AiCompletion completion = StreamingCompletionReader.read(
+                            reader, objectMapper, contentListener, raw, startedAt);
+                        return new ProviderResponse(status, raw.toString(), completion, elapsedMillis(startedAt));
+                    }
+                });
+        } catch (AiProviderException e) {
+            record(prompt, recordedInput, requestJson, 0, null, elapsedMillis(startedAt));
+            throw failure(prompt, e);
+        } catch (RestClientException e) {
+            record(prompt, recordedInput, requestJson, 0, null, elapsedMillis(startedAt));
+            throw failure(prompt, new AiProviderException(Reason.TRANSPORT, e.getMessage()));
+        }
+        record(prompt, recordedInput, requestJson, response.status(), response.body(), response.latencyMs());
+        if (response.status() >= 400) {
+            throw failure(prompt, new AiProviderException(Reason.HTTP_ERROR,
+                "HTTP " + response.status() + ": " + snippet(response.body())));
+        }
+        try {
+            AiCompletion completion = resolveCompletion(response);
+            completionParser.requireUsable(completion);
+            logSuccess(prompt, completion);
+            return completion;
+        } catch (AiProviderException e) {
+            throw failure(prompt, e);
         }
     }
 
-    private ChatGptAnalysisResult fallbackRuleBased(String selectedText) {
-        String lower = selectedText.toLowerCase();
-        for (String banned : BANNED_WORDS) {
-            if (lower.contains(banned.toLowerCase())) {
-                return new ChatGptAnalysisResult(
-                    "risky",
-                    "high",
-                    "Phát hiện từ ngữ vi phạm quy định sàn: \"" + banned + "\". Cần thay thế bằng từ ngữ trung lập hơn.",
-                    selectedText.replace(banned, "[cần sửa]")
-                );
-            }
+    @Override
+    public AiUsage usage(AiCompletion completion) {
+        BigDecimal cost = BigDecimal.ZERO;
+        if (settings != null) {
+            cost = price(settings.inputUsdPerMillion(), completion.promptTokens())
+                .add(price(settings.outputUsdPerMillion(), completion.completionTokens()))
+                .setScale(COST_SCALE, RoundingMode.HALF_UP);
         }
+        return new AiUsage(completion.promptTokens(), completion.completionTokens(), completion.reasoningTokens(),
+            completion.latencyMs(), cost);
+    }
 
-        if (selectedText.length() > 120 && !selectedText.contains("\n")) {
-            return new ChatGptAnalysisResult(
-                "needs_improvement",
-                "medium",
-                "Tiêu đề vượt quá 120 ký tự. Nên rút gọn để tối ưu hiển thị trên sàn.",
-                null
-            );
+    private AiCompletion resolveCompletion(ProviderResponse response) {
+        AiCompletion streamed = response.completion();
+        if (streamed == null) {
+            return completionParser.readEnvelope(response.body(), response.latencyMs());
         }
+        boolean emptyStream = streamed.finishReason() == null && streamed.content().isEmpty();
+        if (emptyStream && response.body() != null && response.body().strip().startsWith("{")) {
+            return completionParser.readEnvelope(response.body(), response.latencyMs());
+        }
+        return streamed;
+    }
 
-        return new ChatGptAnalysisResult(
-            "ok",
-            "low",
-            "Nội dung phù hợp với quy định các sàn thương mại điện tử.",
-            null
-        );
+    private AiProviderException failure(AiPrompt prompt, AiProviderException exception) {
+        log.warn("AI call failed provider={} model={} template={} reason={} detail={}",
+            provider, settings.model(), prompt.template(), exception.getReason(), exception.getDetail());
+        return exception;
+    }
+
+    private void record(AiPrompt prompt, Object input, String requestJson, int status, String body, long latencyMs) {
+        exchangeRecorder.record(new AiExchange(
+            provider, settings.model(), prompt.template(), input, requestJson, status, body, latencyMs));
+    }
+
+    private Map<String, Object> buildRequestBody(AiPrompt prompt, boolean streaming) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", settings.model());
+        body.put("messages", List.of(message("system", prompt.system()), message("user", prompt.user())));
+        body.put("response_format", responseFormat);
+        body.put(settings.tokenLimitParam(), prompt.maxOutputTokens() != null
+            ? Math.min(prompt.maxOutputTokens(), settings.maxOutputTokens())
+            : settings.maxOutputTokens());
+        if (StringUtils.hasText(settings.reasoningEffort())) {
+            body.put("reasoning_effort", settings.reasoningEffort());
+        }
+        if (settings.temperature() != null) {
+            body.put("temperature", settings.temperature());
+        }
+        if (streaming) {
+            body.put("stream", true);
+            body.put("stream_options", Map.of("include_usage", true));
+        }
+        return body;
+    }
+
+    private void logSuccess(AiPrompt prompt, AiCompletion completion) {
+        log.info("AI call ok provider={} model={} template={} latencyMs={} promptTokens={} completionTokens={} reasoningTokens={}",
+            provider, settings.model(), prompt.template(), completion.latencyMs(), completion.promptTokens(),
+            completion.completionTokens(), completion.reasoningTokens());
+    }
+
+    private String writeJson(Map<String, Object> body) {
+        try {
+            return objectMapper.writeValueAsString(body);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Cannot serialize AI request", e);
+        }
+    }
+
+    private static BigDecimal price(BigDecimal usdPerMillion, int tokens) {
+        if (usdPerMillion == null || tokens <= 0) {
+            return BigDecimal.ZERO;
+        }
+        return usdPerMillion.multiply(BigDecimal.valueOf(tokens)).divide(TOKENS_PER_MILLION, COST_SCALE + 2,
+            RoundingMode.HALF_UP);
+    }
+
+    private static AiProperties.ProviderSettings resolveSettings(AiProperties properties) {
+        if (OLLAMA.equalsIgnoreCase(properties.provider())) {
+            return properties.ollama();
+        }
+        if (OPENAI.equalsIgnoreCase(properties.provider())
+            && properties.openai() != null
+            && StringUtils.hasText(properties.openai().apiKey())) {
+            return properties.openai();
+        }
+        return null;
+    }
+
+    private static RestClient buildRestClient(AiProperties.ProviderSettings settings) {
+        Duration timeout = Duration.ofSeconds(settings.timeoutSeconds());
+        HttpClient httpClient = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(timeout)
+            .build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(timeout);
+        RestClient.Builder builder = RestClient.builder()
+            .baseUrl(settings.baseUrl() + API_PATH)
+            .requestFactory(requestFactory);
+        if (StringUtils.hasText(settings.apiKey())) {
+            builder.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + settings.apiKey());
+        }
+        return builder.build();
+    }
+
+    private static Map<String, Object> loadSchema(ObjectMapper objectMapper) {
+        try (InputStream input = new ClassPathResource(SCHEMA_LOCATION).getInputStream()) {
+            return objectMapper.readValue(input, new TypeReference<LinkedHashMap<String, Object>>() {
+            });
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot load AI response schema " + SCHEMA_LOCATION, e);
+        }
+    }
+
+    private static Map<String, Object> buildResponseFormat(Map<String, Object> schema) {
+        Map<String, Object> jsonSchema = new LinkedHashMap<>();
+        jsonSchema.put("name", SCHEMA_NAME);
+        jsonSchema.put("strict", true);
+        jsonSchema.put("schema", schema);
+        Map<String, Object> format = new LinkedHashMap<>();
+        format.put("type", "json_schema");
+        format.put("json_schema", jsonSchema);
+        return format;
+    }
+
+    private static Map<String, String> message(String role, String content) {
+        Map<String, String> message = new LinkedHashMap<>();
+        message.put("role", role);
+        message.put("content", content);
+        return message;
+    }
+
+    private static String snippet(String body) {
+        if (body == null) {
+            return "";
+        }
+        return body.length() <= LOG_SNIPPET_LENGTH ? body : body.substring(0, LOG_SNIPPET_LENGTH);
+    }
+
+    private static long elapsedMillis(long startedAt) {
+        return Duration.ofNanos(System.nanoTime() - startedAt).toMillis();
+    }
+
+    private record ProviderResponse(int status, String body, AiCompletion completion, long latencyMs) {
     }
 }

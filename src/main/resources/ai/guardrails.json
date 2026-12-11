@@ -1,0 +1,61 @@
+{
+  "headlineMaxLength": 120,
+  "maxReasons": 5,
+  "maxSuggestions": 3,
+  "maxFollowUps": 3,
+  "followUpMaxLength": 200,
+  "titleMaxLength": 120,
+  "smallIntegerLimit": 12,
+  "promisePhrases": [
+    "chắc chắn tăng",
+    "chắc chắn sẽ",
+    "cam kết tăng",
+    "đảm bảo tăng",
+    "đảm bảo bán",
+    "100% hiệu quả",
+    "chắc chắn lãi"
+  ],
+  "computedPatches": {
+    "product.price": {
+      "facts": ["pricing.breakeven_price", "pricing.price_for_target_margin"],
+      "number": "money",
+      "mention": "%",
+      "computedViolation": "price suggestion must use a computed price",
+      "mentionViolation": "price suggestion must state the margin after the change"
+    },
+    "campaign.target_roas": {
+      "facts": ["pricing.target_roas", "pricing.breakeven_roas"],
+      "number": "ratio",
+      "computedViolation": "target ROAS suggestion must use the computed breakeven or target ROAS"
+    },
+    "campaign.daily_budget": {
+      "facts": ["ads.budget_scale_down", "ads.budget_scale_up"],
+      "number": "money",
+      "mention": "đ",
+      "computedViolation": "budget suggestion must use a computed budget",
+      "mentionViolation": "budget suggestion must state the projected profit or loss"
+    },
+    "promotion.discount_value": {
+      "facts": ["promo.safe_discount_value"],
+      "number": "any",
+      "computedViolation": "discount suggestion must use the computed safe discount"
+    },
+    "promotion.max_discount": {
+      "facts": ["promo.safe_max_discount"],
+      "number": "money",
+      "computedViolation": "discount cap suggestion must use the computed safe cap"
+    }
+  },
+  "lengthPatches": {
+    "product.name": {
+      "minFact": "listing.title_min",
+      "maxFact": "listing.title_max",
+      "violation": "title rewrite must respect the channel length limits"
+    },
+    "product.description": {
+      "minFact": "listing.description_min",
+      "maxFact": "listing.description_max",
+      "violation": "description rewrite must respect the channel length limits"
+    }
+  }
+}

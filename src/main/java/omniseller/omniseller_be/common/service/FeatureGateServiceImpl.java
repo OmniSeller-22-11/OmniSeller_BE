@@ -9,6 +9,7 @@ import omniseller.omniseller_be.common.exception.QuotaExceededException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Service
@@ -41,19 +42,25 @@ public class FeatureGateServiceImpl implements FeatureGateService {
     public int getRemainingAiQuota(UUID workspaceId) {
         Subscription subscription = getSubscription(workspaceId);
         Plan plan = subscription.getPlan();
-        return plan.getAiQuotaMonthly() - subscription.getAiUsedCount();
+        boolean periodOpen = subscription.getAiQuotaResetDate().isAfter(LocalDate.now());
+        int used = periodOpen ? subscription.getAiUsedCount() : 0;
+        return plan.getAiQuotaMonthly() - used;
     }
 
     @Override
     @Transactional
     public void consumeAiQuota(UUID workspaceId) {
-        Subscription subscription = getSubscription(workspaceId);
-        Plan plan = subscription.getPlan();
-        if (subscription.getAiUsedCount() >= plan.getAiQuotaMonthly()) {
-            throw new QuotaExceededException("AI quota exceeded for this billing period");
+        if (subscriptionRepository.consumeAiQuota(workspaceId) == 1) {
+            return;
         }
-        subscription.setAiUsedCount(subscription.getAiUsedCount() + 1);
-        subscriptionRepository.save(subscription);
+        getSubscription(workspaceId);
+        throw new QuotaExceededException("AI quota exceeded for this billing period");
+    }
+
+    @Override
+    @Transactional
+    public void refundAiQuota(UUID workspaceId) {
+        subscriptionRepository.refundAiQuota(workspaceId);
     }
 
     private Subscription getSubscription(UUID workspaceId) {

@@ -1,0 +1,45 @@
+{
+  "provider": "openai",
+  "model": "synthetic",
+  "template": "content_check",
+  "expect": "FALLBACK",
+  "status": 200,
+  "input": {
+    "template": "content_check",
+    "screen": null,
+    "context_label": null,
+    "selected_text": "Bình giữ nhiệt inox 304",
+    "question": "Viết lại cho hấp dẫn hơn?",
+    "objects": {},
+    "facts": [],
+    "rule_hits": [],
+    "patch_fields": [
+      "selected_text"
+    ],
+    "confidence_ceiling": "medium",
+    "notes": []
+  },
+  "response": {
+    "id": "chatcmpl-openai-banned",
+    "object": "chat.completion",
+    "model": "synthetic",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"verdict\": \"needs_improvement\", \"headline\": \"Nên nhấn mạnh giá\", \"reasons\": [{\"text\": \"Tiêu đề chưa nêu lợi ích.\", \"evidence_ref\": \"selected_text\"}], \"metrics\": [], \"suggestions\": [{\"title\": \"Thêm lợi ích\", \"rationale\": \"Nêu điểm mạnh về giá.\", \"patch\": [{\"field\": \"selected_text\", \"from\": \"Bình giữ nhiệt inox 304\", \"to\": \"Bình giữ nhiệt inox 304 giá rẻ nhất\"}], \"impact_vnd\": null}], \"confidence\": \"medium\", \"rule_refs\": [], \"follow_ups\": []}",
+          "refusal": null
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 812,
+      "completion_tokens": 164,
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    }
+  }
+}

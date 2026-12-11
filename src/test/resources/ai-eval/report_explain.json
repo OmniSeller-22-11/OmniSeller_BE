@@ -1,0 +1,1104 @@
+{
+  "defaults": {
+    "product": false,
+    "shop": false,
+    "question": "Vì sao con số này thay đổi và tôi nên làm gì?"
+  },
+  "cases": [
+    {
+      "name": "growth_orders_driven",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                14,
+                200000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.orders_effect"
+        ]
+      }
+    },
+    {
+      "name": "growth_aov_driven",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                10,
+                260000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.aov_effect"
+        ]
+      }
+    },
+    {
+      "name": "mild_decline",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                9,
+                200000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.orders_effect"
+        ]
+      }
+    },
+    {
+      "name": "decline_warning_orders",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                7,
+                200000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.gmv_drop",
+          "report.orders_effect"
+        ]
+      }
+    },
+    {
+      "name": "decline_warning_aov",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                250000
+              ],
+              "current": [
+                10,
+                180000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.gmv_drop",
+          "report.aov_effect"
+        ]
+      }
+    },
+    {
+      "name": "decline_risky",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                4,
+                200000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.gmv_drop"
+        ]
+      }
+    },
+    {
+      "name": "flat_period",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                10,
+                200000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ]
+      }
+    },
+    {
+      "name": "tiktok_growth",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                8,
+                200000
+              ],
+              "current": [
+                8,
+                200000
+              ]
+            },
+            "tiktok_shop": {
+              "previous": [
+                2,
+                150000
+              ],
+              "current": [
+                6,
+                150000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.channel.tiktok_shop.gmv_change"
+        ]
+      }
+    },
+    {
+      "name": "shopee_drop_two_channels",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                6,
+                200000
+              ]
+            },
+            "tiktok_shop": {
+              "previous": [
+                3,
+                150000
+              ],
+              "current": [
+                3,
+                150000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.channel.shopee.gmv_change"
+        ]
+      }
+    },
+    {
+      "name": "channel_concentration",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                18,
+                200000
+              ],
+              "current": [
+                18,
+                200000
+              ]
+            },
+            "tiktok_shop": {
+              "previous": [
+                1,
+                150000
+              ],
+              "current": [
+                1,
+                150000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.channel.shopee.share_pct"
+        ]
+      }
+    },
+    {
+      "name": "anomaly_drop_day",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                10,
+                200000
+              ],
+              "overrides": [
+                {
+                  "day": -2,
+                  "orders": 2
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.anomaly.2026-12-09"
+        ]
+      }
+    },
+    {
+      "name": "anomaly_zero_day",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                10,
+                200000
+              ],
+              "overrides": [
+                {
+                  "day": 3,
+                  "orders": 0
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.anomaly.2026-12-07"
+        ]
+      }
+    },
+    {
+      "name": "anomaly_spike_day",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                10,
+                200000
+              ],
+              "overrides": [
+                {
+                  "day": -1,
+                  "orders": 30
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.orders_effect"
+        ]
+      }
+    },
+    {
+      "name": "focus_day_drop",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                10,
+                200000
+              ],
+              "overrides": [
+                {
+                  "day": -2,
+                  "orders": 2
+                }
+              ]
+            }
+          },
+          "focusDay": -2,
+          "metric": "day"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.day.deviation_pct",
+          "report.anomaly.2026-12-09"
+        ]
+      }
+    },
+    {
+      "name": "focus_day_normal",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                10,
+                200000
+              ]
+            }
+          },
+          "focusDay": 0,
+          "metric": "day"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.day.aov"
+        ]
+      }
+    },
+    {
+      "name": "focus_orders",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                12,
+                200000
+              ]
+            }
+          },
+          "metric": "orders"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.orders_effect"
+        ]
+      }
+    },
+    {
+      "name": "focus_aov",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                10,
+                220000
+              ]
+            }
+          },
+          "metric": "aov"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.aov_effect"
+        ]
+      }
+    },
+    {
+      "name": "no_previous_period",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                0,
+                0
+              ],
+              "current": [
+                5,
+                200000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.orders"
+        ]
+      }
+    },
+    {
+      "name": "empty_current_period",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                5,
+                200000
+              ],
+              "current": [
+                0,
+                0
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.gmv_drop"
+        ],
+        "confidenceIn": [
+          "low"
+        ]
+      }
+    },
+    {
+      "name": "no_orders_at_all",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                0,
+                0
+              ],
+              "current": [
+                0,
+                0
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok",
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.orders"
+        ],
+        "confidenceIn": [
+          "low"
+        ]
+      }
+    },
+    {
+      "name": "sku_top_driver",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                150000
+              ],
+              "current": [
+                12,
+                150000
+              ]
+            }
+          },
+          "skus": [
+            {
+              "sku": "BGN-900",
+              "name": "Bình giữ nhiệt 900ml",
+              "current": 9100000,
+              "previous": 6300000,
+              "quantity": 46,
+              "profit": 1820000,
+              "previousProfit": 1260000
+            },
+            {
+              "sku": "CS-350",
+              "name": "Cốc sứ 350ml",
+              "current": 3500000,
+              "previous": 4200000,
+              "quantity": 35,
+              "profit": 420000,
+              "previousProfit": 504000
+            }
+          ]
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.sku_1.share_pct"
+        ]
+      }
+    },
+    {
+      "name": "sku_loss_after_fees",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                10,
+                210000
+              ]
+            }
+          },
+          "skus": [
+            {
+              "sku": "BGN-900",
+              "name": "Bình giữ nhiệt 900ml",
+              "current": 13300000,
+              "previous": 13300000,
+              "quantity": 70,
+              "profit": -266000,
+              "previousProfit": -266000
+            }
+          ]
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.loss_skus"
+        ]
+      }
+    },
+    {
+      "name": "fourteen_day_profit_focus",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "days": 14,
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                11,
+                200000
+              ]
+            }
+          },
+          "metric": "profit",
+          "skus": [
+            {
+              "sku": "BGN-900",
+              "name": "Bình giữ nhiệt 900ml",
+              "current": 30800000,
+              "previous": 28000000,
+              "quantity": 154,
+              "profit": 4620000,
+              "previousProfit": 4200000
+            }
+          ]
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.profit_coverage_pct"
+        ]
+      }
+    },
+    {
+      "name": "thirty_day_decline",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "days": 30,
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                7,
+                210000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "needs_improvement"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.gmv_drop"
+        ]
+      }
+    },
+    {
+      "name": "cancelled_orders_flat",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                10,
+                200000
+              ],
+              "cancelled": 4
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ]
+      }
+    },
+    {
+      "name": "orders_up_aov_down",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                13,
+                150000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.aov_effect"
+        ]
+      }
+    },
+    {
+      "name": "drop_with_zero_day",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                5,
+                200000
+              ],
+              "overrides": [
+                {
+                  "day": 1,
+                  "orders": 0
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.gmv_drop"
+        ]
+      }
+    },
+    {
+      "name": "website_growth",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                10,
+                200000
+              ]
+            },
+            "website": {
+              "previous": [
+                3,
+                300000
+              ],
+              "current": [
+                5,
+                300000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.channel.website.gmv_change"
+        ]
+      }
+    },
+    {
+      "name": "focus_day_spike",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "shopee": {
+              "previous": [
+                10,
+                200000
+              ],
+              "current": [
+                10,
+                200000
+              ],
+              "overrides": [
+                {
+                  "day": -1,
+                  "orders": 30
+                }
+              ]
+            }
+          },
+          "focusDay": -1,
+          "metric": "day"
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "ok"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.day.deviation_pct",
+          "report.anomaly.2026-12-10"
+        ]
+      }
+    },
+    {
+      "name": "tiktok_only_drop_risky",
+      "spec": {
+        "selected": "Doanh thu",
+        "report": {
+          "channels": {
+            "tiktok_shop": {
+              "previous": [
+                10,
+                120000
+              ],
+              "current": [
+                3,
+                120000
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "verdictIn": [
+          "risky"
+        ],
+        "metricsAll": [
+          "report.gmv",
+          "report.orders"
+        ],
+        "refsAny": [
+          "report.gmv_drop"
+        ]
+      }
+    }
+  ]
+}

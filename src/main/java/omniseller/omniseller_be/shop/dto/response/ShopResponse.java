@@ -10,6 +10,7 @@ public record ShopResponse(
     String externalShopId,
     String connectionStatus,
     Instant lastSyncedAt,
-    Integer productCount
+    Integer productCount,
+    Instant tokenExpiresAt
 ) {
 }

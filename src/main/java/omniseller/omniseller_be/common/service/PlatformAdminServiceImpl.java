@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -43,6 +44,11 @@ public class PlatformAdminServiceImpl implements PlatformAdminService {
         if (!allowed) {
             throw new ForbiddenException(NOT_ADMIN_MESSAGE);
         }
+    }
+
+    @Override
+    public List<String> adminEmails() {
+        return adminEmails.stream().sorted().toList();
     }
 
     private static String normalize(String email) {

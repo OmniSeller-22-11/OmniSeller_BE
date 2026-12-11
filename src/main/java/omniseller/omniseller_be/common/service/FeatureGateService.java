@@ -11,4 +11,6 @@ public interface FeatureGateService {
     int getRemainingAiQuota(UUID workspaceId);
 
     void consumeAiQuota(UUID workspaceId);
+
+    void refundAiQuota(UUID workspaceId);
 }
