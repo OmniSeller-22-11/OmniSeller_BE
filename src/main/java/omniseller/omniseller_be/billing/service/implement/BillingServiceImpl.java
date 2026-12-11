@@ -316,7 +316,7 @@ public class BillingServiceImpl implements BillingService {
         return new PlanResponse(
             plan.getId(), plan.getCode(), plan.getName(), plan.getPriceMonthly(),
             plan.getMaxShops(), plan.getMaxStaff(), plan.getAiQuotaMonthly(),
-            plan.getSyncIntervalMin(), plan.getFeatureFlags()
+            plan.getSyncIntervalMin(), plan.getFeatureFlags(), calculator.cyclePrice(plan, BillingCycle.YEARLY)
         );
     }
 

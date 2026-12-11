@@ -101,6 +101,17 @@ class BillingServiceImplTest {
     }
 
     @Test
+    void plansCarryTheYearlyPriceFromTheConfiguredMonths() {
+        when(planRepository.findAll()).thenReturn(java.util.List.of(PREMIUM, STANDARD));
+
+        var plans = service().getAllPlans();
+
+        assertEquals(STANDARD.getCode(), plans.get(0).code());
+        assertEquals((long) STANDARD.getPriceMonthly() * BillingFixtures.properties().yearlyMonths(),
+            plans.get(0).priceYearly());
+    }
+
+    @Test
     void downgradeOnlySchedulesThePendingPlan() {
         AccessFixtures.owner(WORKSPACE_ID, MEMBERSHIP_ID);
         Subscription subscription = active(PREMIUM);
